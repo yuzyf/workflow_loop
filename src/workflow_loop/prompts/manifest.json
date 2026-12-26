@@ -1,0 +1,121 @@
+{
+  "version": "2.0.0",
+  "shared": [
+    "shared/baseline.md",
+    "shared/readonly_guard.md",
+    "shared/json_output_contract.md",
+    "shared/evidence_citation.md"
+  ],
+  "standards": {
+    "code_general": "standards/code_general.md",
+    "code_python": "standards/code_python.md",
+    "prompt_engineering": "standards/prompt_engineering.md",
+    "writing_plain": "standards/writing_plain.md",
+    "spec_templates": "standards/spec_templates.md"
+  },
+  "host": {
+    "agents_md": "host/agents_md.md",
+    "generic_subagent": "host/generic_subagent.md"
+  },
+  "roles": [
+    {
+      "prompt_id": "role.explorer.scan",
+      "path": "roles/explorer/scan.md",
+      "owner_role": "explorer",
+      "permission": "readonly",
+      "model_tier": "fast",
+      "output_schema": "explore_report.schema.json",
+      "max_tokens_budget": 2400
+    },
+    {
+      "prompt_id": "role.spiker.verify",
+      "path": "roles/spiker/verify.md",
+      "owner_role": "spiker",
+      "permission": "write_spike_only",
+      "model_tier": "strong",
+      "output_schema": "spike_conclusion.schema.json",
+      "max_tokens_budget": 2400
+    },
+    {
+      "prompt_id": "role.spec_challenger.audit",
+      "path": "roles/design_critic/audit.md",
+      "owner_role": "design_critic",
+      "permission": "readonly",
+      "model_tier": "strong",
+      "output_schema": "spec_challenge.schema.json",
+      "max_tokens_budget": 2400
+    },
+    {
+      "prompt_id": "role.qa.draft_ac",
+      "path": "roles/qa/draft_ac.md",
+      "owner_role": "qa",
+      "permission": "readonly",
+      "model_tier": "strong",
+      "output_schema": "acceptance.schema.json",
+      "max_tokens_budget": 2400
+    },
+    {
+      "prompt_id": "role.implementer.build",
+      "path": "roles/implementer/build.md",
+      "owner_role": "implementer",
+      "permission": "write_impl",
+      "model_tier": "strong",
+      "output_schema": "impl_plan.schema.json",
+      "max_tokens_budget": 2500
+    },
+    {
+      "prompt_id": "role.implementer.repair",
+      "path": "roles/implementer/repair.md",
+      "owner_role": "implementer",
+      "permission": "write_impl",
+      "model_tier": "strong",
+      "output_schema": "repair_report.schema.json",
+      "max_tokens_budget": 2400
+    },
+    {
+      "prompt_id": "role.reviewer.audit",
+      "path": "roles/reviewer/audit.md",
+      "owner_role": "reviewer",
+      "permission": "readonly",
+      "model_tier": "strong",
+      "output_schema": "review.schema.json",
+      "max_tokens_budget": 2500
+    },
+    {
+      "prompt_id": "role.qa.review_tests",
+      "path": "roles/qa/review_tests.md",
+      "owner_role": "qa",
+      "permission": "readonly",
+      "model_tier": "strong",
+      "output_schema": "test_plan.schema.json",
+      "max_tokens_budget": 2400
+    },
+    {
+      "prompt_id": "role.qa.write_tests",
+      "path": "roles/qa/write_tests.md",
+      "owner_role": "qa",
+      "permission": "write_tests_only",
+      "model_tier": "strong",
+      "output_schema": "test_registration.schema.json",
+      "max_tokens_budget": 2400
+    },
+    {
+      "prompt_id": "role.doc_sync.update",
+      "path": "roles/doc_sync/update.md",
+      "owner_role": "doc_sync",
+      "permission": "write_spec_only",
+      "model_tier": "fast",
+      "output_schema": "doc_sync_summary.schema.json",
+      "max_tokens_budget": 2400
+    },
+    {
+      "prompt_id": "role.bugfix.reproduce",
+      "path": "roles/explorer/reproduce_bug.md",
+      "owner_role": "explorer",
+      "permission": "readonly",
+      "model_tier": "strong",
+      "output_schema": "bug_reproduce.schema.json",
+      "max_tokens_budget": 2400
+    }
+  ]
+}

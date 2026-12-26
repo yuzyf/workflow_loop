@@ -1,0 +1,21 @@
+{
+  "type": "object",
+  "required": ["ticket_id", "blocking_issues", "suggestions", "summary"],
+  "properties": {
+    "ticket_id": {"type": "string", "minLength": 4},
+    "blocking_issues": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["location", "problem", "fix"],
+        "properties": {
+          "location": {"type": "string", "minLength": 1},
+          "problem": {"type": "string", "minLength": 4},
+          "fix": {"type": "string", "minLength": 4}
+        }
+      }
+    },
+    "suggestions": {"type": "array", "items": {"type": "string"}},
+    "summary": {"type": "string", "minLength": 4}
+  }
+}

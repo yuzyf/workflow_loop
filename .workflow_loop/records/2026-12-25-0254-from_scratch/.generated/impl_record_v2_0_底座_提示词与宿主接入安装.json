@@ -1,0 +1,12 @@
+{
+  "fields": {
+    "生成文档哈希": "7851fcd9392843dfcf41e801ae31d67c0c39f876bcdfebc8ad25e5a24944623e",
+    "生成文档路径": "impl/v2_0_底座_提示词与宿主接入安装_实施记录.md",
+    "缺陷文档哈希": {}
+  },
+  "documents": {
+    "impl/v2_0_底座_提示词与宿主接入安装_实施记录.md": {
+      "body_hash": "4d2a69753c7471eeb62f5e1ffa2a4bb48b80cdf8c11e31b1207baba72f6d511c"
+    }
+  }
+}

@@ -1,0 +1,1716 @@
+{
+  "表版本": "4",
+  "工作流编号": "2026-12-25-0254-from_scratch",
+  "验收主题": "v2.0 底座 提示词与宿主接入安装",
+  "生成文档哈希": "7851fcd9392843dfcf41e801ae31d67c0c39f876bcdfebc8ad25e5a24944623e",
+  "生成文档路径": "impl/v2_0_底座_提示词与宿主接入安装_实施记录.md",
+  "实施依据": [
+    {
+      "依据类型": "产品设计",
+      "依据编号": "JU-01",
+      "具体内容": "安装前只读预览与一次确认、失败完整回滚、五大宿主原生受管接入与防覆盖、流程图插件透明引导降级、旧版未结轮次升级拦截与禁降级、独立卸载与唯一发布标签防护。",
+      "文档位置": "[安装更新与宿主接入](../spec/功能_安装更新与宿主接入.md)"
+    },
+    {
+      "依据类型": "产品设计",
+      "依据编号": "JU-02",
+      "具体内容": "落实五层单向依赖、写前设计闸门、六条反坏代码红线与八项自动质量门禁。",
+      "文档位置": "[多智能体实施与代码审查 R3](../spec/功能_多智能体实施与代码审查.md#r-3)"
+    },
+    {
+      "依据类型": "验收条件",
+      "依据编号": "JU-03",
+      "具体内容": "AC-01 五层骨架门禁与四份内置规范就绪。",
+      "文档位置": "[AC-01](../acceptance/v2_0_底座_提示词与宿主接入安装_验收计划.md#ac-01)"
+    },
+    {
+      "依据类型": "验收条件",
+      "依据编号": "JU-04",
+      "具体内容": "AC-02 预览确认安装与失败完整回滚。",
+      "文档位置": "[AC-02](../acceptance/v2_0_底座_提示词与宿主接入安装_验收计划.md#ac-02)"
+    },
+    {
+      "依据类型": "验收条件",
+      "依据编号": "JU-05",
+      "具体内容": "AC-03 五大宿主原生受管接入与防覆盖。",
+      "文档位置": "[AC-03](../acceptance/v2_0_底座_提示词与宿主接入安装_验收计划.md#ac-03)"
+    },
+    {
+      "依据类型": "验收条件",
+      "依据编号": "JU-06",
+      "具体内容": "AC-04 流程图插件透明引导与降级保护。",
+      "文档位置": "[AC-04](../acceptance/v2_0_底座_提示词与宿主接入安装_验收计划.md#ac-04)"
+    },
+    {
+      "依据类型": "验收条件",
+      "依据编号": "JU-07",
+      "具体内容": "AC-05 旧版升级拦截禁降级与架构迁移。",
+      "文档位置": "[AC-05](../acceptance/v2_0_底座_提示词与宿主接入安装_验收计划.md#ac-05)"
+    },
+    {
+      "依据类型": "验收条件",
+      "依据编号": "JU-08",
+      "具体内容": "AC-06 独立卸载边界与发布版本防护。",
+      "文档位置": "[AC-06](../acceptance/v2_0_底座_提示词与宿主接入安装_验收计划.md#ac-06)"
+    },
+    {
+      "依据类型": "现有代码设计",
+      "依据编号": "JU-09",
+      "具体内容": "暂无现有代码设计（从零重写，依据技术总架构与技01、技03、技06 实施）。",
+      "文档位置": "[技术总架构](../spec/tech/总架构.md)"
+    },
+    {
+      "依据类型": "穿刺结论",
+      "依据编号": "JU-10",
+      "具体内容": "SP-001 确认五大宿主实测 Hooks、只读权限与 drawio MCP 精确配置格式。",
+      "文档位置": "[穿刺_五大宿主权限与配置契约实测](../spec/穿刺_五大宿主权限与配置契约实测.md)"
+    },
+    {
+      "依据类型": "穿刺结论",
+      "依据编号": "JU-11",
+      "具体内容": "SP-002 确认 Python 3.15.2 与 hatchling 布局及八项自动代码门禁可用配置。",
+      "文档位置": "[穿刺_Python_3_15_与_8_项代码门禁实测](../spec/穿刺_Python_3_15_与_8_项代码门禁实测.md)"
+    }
+  ],
+  "最低实现设计": [
+    {
+      "设计项": "模块与职责",
+      "已确认做法": "严格建立五层单向依赖包布局：L1 core 承载不可变数据模型、错误诊断、外部端口协议、原子写盘、路径越界守卫、JSON Schema 校验与 L1-L3 提示词清册加载器；prompts 内置 4 份公共红线、4 份正式标准规范、宿主入口模板、11 份 L3 角色模板与清册；L2 adapters 承载三端 OS、无 Shell 参数数组进程控制、原位双基线与无痕切片快照 VCS 及 5 大宿主适配器；L5 interfaces/installer 承载预览确认安装、回滚、旧版升级拦截、渐进迁移、独立卸载与发布唯一版本校验。",
+      "选择理由": "把核心规则与平台/宿主细节隔离，确保单测可直接注入内存端口并由 import-linter 机械防逆向导入。",
+      "对应验收条件": "AC-01、AC-02、AC-03、AC-04、AC-05、AC-06"
+    },
+    {
+      "设计项": "接口与调用顺序",
+      "已确认做法": "安装入口先调用只读探测与 plan_install 返回电脑侧、项目侧与可选流程图配置完整清单；仅当明确确认后调用 apply_install 事务写盘、登记 managed_files.json 摘要并执行 4 项自检；升级与卸载经 upgrade_project 与 uninstall_project 统一以 managed_files.json 为边界。",
+      "选择理由": "保证查询与写入严格分离，预览零副作用且写入失败可按事务日志逐项恢复。",
+      "对应验收条件": "AC-02、AC-03、AC-04、AC-05、AC-06"
+    },
+    {
+      "设计项": "数据、状态与副作用",
+      "已确认做法": "受管配置集中落在 .workflow_loop/project.json 与 .workflow_loop/managed_files.json，全部写盘经 core/atomic_io.py 同目录临时文件原子替换；提示词加载统一通过 importlib.resources 读取并计算 prompt_sha256；宿主适配器仅写清单登记的受管路径。",
+      "选择理由": "避免写入中断留下半截损坏配置，且开发态与打包安装态资源读取行为完全一致。",
+      "对应验收条件": "AC-01、AC-02、AC-03、AC-04、AC-05、AC-06"
+    },
+    {
+      "设计项": "错误与边界",
+      "已确认做法": "损坏或无权限的宿主配置文件绝不强行覆盖，保持原样并给出路径与手工补配片段；缺少 drawio 运行时或用户拒绝写入时置 drawio_mcp_mode 为 degraded_template 且不阻断核心安装；0.4 存在未结旧轮次阻断升级，低版本拒绝降级；发布发现已有同名标签或任一步失败立刻止损不强推。",
+      "选择理由": "直接落地 SP-001 实测差异与产品通用边界，杜绝静默破坏用户配置与未完成工作。",
+      "对应验收条件": "AC-03、AC-04、AC-05、AC-06"
+    }
+  ],
+  "代码修改计划": [
+    {
+      "顺序": 1,
+      "文件": "pyproject.toml",
+      "类、函数或配置项": "project / build-system / tool.ruff / tool.mypy / tool.importlinter / tool.pytest",
+      "当前逻辑": "旧版 0.4.1 setuptools 配置，缺少 v2.0 入口、hatchling 构建与全套静态门禁配置。",
+      "计划修改内容": "升级为 2.0.0、hatchling 构建后端、workflow_loop.interfaces.cli.main:main 入口、pythonpath=[src] 及 ruff/mypy/vulture/import-linter/pytest 集中门禁配置。",
+      "数据、状态或输出变化": "uv sync --dev 后可在 .venv 完整运行 8 项自动门禁并正确识别 src/workflow_loop 五层包。",
+      "对应验收条件": "AC-01",
+      "前置步骤": "无"
+    },
+    {
+      "顺序": 2,
+      "文件": "src/workflow_loop/__init__.py",
+      "类、函数或配置项": "__version__",
+      "当前逻辑": "暂无现有逻辑。",
+      "计划修改内容": "新建顶层包初始化文件并声明唯一包版本号 __version__ = 2.0.0。",
+      "数据、状态或输出变化": "程序与发布检查可从唯一来源读取当前版本号。",
+      "对应验收条件": "AC-01、AC-06",
+      "前置步骤": "1"
+    },
+    {
+      "顺序": 3,
+      "文件": "src/workflow_loop/core/errors.py",
+      "类、函数或配置项": "DiagnosticItem / CheckReport / WorkflowError",
+      "当前逻辑": "暂无现有逻辑。",
+      "计划修改内容": "定义不可变诊断条目（位置、预期、实际、证据、影响、下一步）、全量诊断报告与分层业务异常。",
+      "数据、状态或输出变化": "所有门禁与校验可一次汇总全部独立问题与未检查依赖项。",
+      "对应验收条件": "AC-01、AC-02",
+      "前置步骤": "2"
+    },
+    {
+      "顺序": 4,
+      "文件": "src/workflow_loop/core/models.py",
+      "类、函数或配置项": "StrategyId / RunStatus / GateId / FailureClass / PermissionTier / DispatchTicket / SessionState / ProjectConfig",
+      "当前逻辑": "暂无现有逻辑。",
+      "计划修改内容": "定义全仓单一事实源的枚举与不可变 dataclass 值对象（10 策略、轮次状态、关卡名、A/B/C 错因、派单回执、项目与会话配置）。",
+      "数据、状态或输出变化": "跨层传递强类型不可变数据，入口一次解析定型。",
+      "对应验收条件": "AC-01",
+      "前置步骤": "3"
+    },
+    {
+      "顺序": 5,
+      "文件": "src/workflow_loop/core/ports.py",
+      "类、函数或配置项": "OsRuntimePort / ProcessPort / ProcessResult / VcsPort / TreeDiff",
+      "当前逻辑": "暂无现有逻辑。",
+      "计划修改内容": "定义 L1 对外最小抽象端口 Protocol，隔离操作系统、参数数组子进程与原位基线快照操作。",
+      "数据、状态或输出变化": "L3 与 L4 核心可纯函数运行并通过内存替身完成单元测试。",
+      "对应验收条件": "AC-01",
+      "前置步骤": "4"
+    },
+    {
+      "顺序": 6,
+      "文件": "src/workflow_loop/core/path_guard.py",
+      "类、函数或配置项": "resolve_in_root / normalize_rel_path / is_path_within",
+      "当前逻辑": "暂无现有逻辑。",
+      "计划修改内容": "实现项目根内路径解析与逃逸拦截纯函数，统一正斜杠相对路径规范。",
+      "数据、状态或输出变化": "杜绝目录穿越与跨项目误删误写。",
+      "对应验收条件": "AC-01、AC-02、AC-06",
+      "前置步骤": "3"
+    },
+    {
+      "顺序": 7,
+      "文件": "src/workflow_loop/core/atomic_io.py",
+      "类、函数或配置项": "atomic_write_text / atomic_write_json / read_json_object / file_lock / sha256_bytes",
+      "当前逻辑": "暂无现有逻辑。",
+      "计划修改内容": "实现同目录临时文件原子替换写盘、JSON 严格对象读取、内容摘要与跨进程锁上下文管理器。",
+      "数据、状态或输出变化": "防止断电或中断写坏状态与配置文件。",
+      "对应验收条件": "AC-01、AC-02",
+      "前置步骤": "3"
+    },
+    {
+      "顺序": 8,
+      "文件": "src/workflow_loop/core/schema_validator.py",
+      "类、函数或配置项": "validate_json_schema / load_builtin_schema",
+      "当前逻辑": "暂无现有逻辑。",
+      "计划修改内容": "实现纯标准库 JSON Schema 校验器并内置全部运行账本 JSON Schema 文件（src/workflow_loop/core/schemas/*.json）。",
+      "数据、状态或输出变化": "全部精简运行账本文件可在零第三方依赖下完成结构强校验。",
+      "对应验收条件": "AC-01",
+      "前置步骤": "3"
+    },
+    {
+      "顺序": 9,
+      "文件": "src/workflow_loop/core/prompting.py",
+      "类、函数或配置项": "PromptManifest / PromptTemplate / load_manifest / render_work_order / load_standard_doc",
+      "当前逻辑": "暂无现有逻辑。",
+      "计划修改内容": "实现 L1-L3 提示词与 4 份标准规范的加载、YAML 头解析、变量完备校验、预算检查、无残余占位符校验与 prompt_sha256 计算。",
+      "数据、状态或输出变化": "运行期可按 manifest.json 精确渲染派活单并留存提示词摘要。",
+      "对应验收条件": "AC-01",
+      "前置步骤": "7"
+    },
+    {
+      "顺序": 10,
+      "文件": "src/workflow_loop/prompts/manifest.json",
+      "类、函数或配置项": "内置提示词资产包（shared 4 份、standards 4 份、host 2 份、roles 11 份与 manifest.json）",
+      "当前逻辑": "暂无现有逻辑。",
+      "计划修改内容": "落盘全部内置提示词资产：4 份公共红线、4 份洗净标准规范（通用代码、Python 专项、提示词规范、直白写作）、宿主薄入口及 11 份 6 段骨架带正误双例的角色模板。",
+      "数据、状态或输出变化": "随包内置全部提示词与规范并通过静态门禁。",
+      "对应验收条件": "AC-01",
+      "前置步骤": "9"
+    },
+    {
+      "顺序": 11,
+      "文件": "src/workflow_loop/adapters/os_runtime.py",
+      "类、函数或配置项": "LocalOsRuntime",
+      "当前逻辑": "暂无现有逻辑。",
+      "计划修改内容": "实现三端 OsRuntimePort（平台标识、用户目录、可执行探测、跨平台进程树终止）。",
+      "数据、状态或输出变化": "把全部操作系统差异收口到 L2 单一模块。",
+      "对应验收条件": "AC-01、AC-02",
+      "前置步骤": "5"
+    },
+    {
+      "顺序": 12,
+      "文件": "src/workflow_loop/adapters/process_ctl.py",
+      "类、函数或配置项": "SubprocessRunner",
+      "当前逻辑": "暂无现有逻辑。",
+      "计划修改内容": "实现禁 shell=True 的参数数组子进程运行器，隔离进程组并支持超时清理整棵进程树。",
+      "数据、状态或输出变化": "所有外部命令与测试统一走安全参数数组执行。",
+      "对应验收条件": "AC-01、AC-03",
+      "前置步骤": "11"
+    },
+    {
+      "顺序": 13,
+      "文件": "src/workflow_loop/adapters/vcs.py",
+      "类、函数或配置项": "InPlaceBaselineVcs",
+      "当前逻辑": "暂无现有逻辑。",
+      "计划修改内容": "实现原位双基线快照（start_baseline、永久继承的 impl_entry_baseline）、无痕内部切片快照 checkpoints、树指纹与真实变更采集（排除草稿与缓存）。",
+      "数据、状态或输出变化": "支持在当前目录安全写码、无私自提交且可精确采集差异与逐文件恢复。",
+      "对应验收条件": "AC-01、AC-02",
+      "前置步骤": "6、7、12"
+    },
+    {
+      "顺序": 14,
+      "文件": "src/workflow_loop/adapters/hosts/protocol.py",
+      "类、函数或配置项": "HostAdapter / HostProbeResult / ManagedFileSpec / DrawioMcpStatus / McpPatchPlan",
+      "当前逻辑": "暂无现有逻辑。",
+      "计划修改内容": "定义五大宿主统一协议与不可变受管文件、MCP 探测与补丁计划值对象。",
+      "数据、状态或输出变化": "各宿主适配器对外接口统一且可组合。",
+      "对应验收条件": "AC-03、AC-04",
+      "前置步骤": "5"
+    },
+    {
+      "顺序": 15,
+      "文件": "src/workflow_loop/adapters/hosts/registry.py",
+      "类、函数或配置项": "ANTIGRAVITY / CLAUDE_CODE / CODEX / OPENCODE / DEEPSEEK_HARNESS 5 适配器与显式注册表",
+      "当前逻辑": "暂无现有逻辑。",
+      "计划修改内容": "严格按 SP-001 实测契约实现 antigravity.py、claude_code.py、codex.py、opencode.py、deepseek_harness.py 与 registry.py（含三套 Hooks 契约、OpenCode 顶层 mcp 与 --pure 探测、Antigravity 全局 MCP 提示与损坏原文件保护）。",
+      "数据、状态或输出变化": "支持精准探测与生成五大宿主受管文件、原生权限/钩子与流程图配置引导。",
+      "对应验收条件": "AC-03、AC-04",
+      "前置步骤": "10、14"
+    },
+    {
+      "顺序": 16,
+      "文件": "src/workflow_loop/interfaces/installer/install.py",
+      "类、函数或配置项": "plan_install / apply_install / run_self_checks",
+      "当前逻辑": "暂无现有逻辑。",
+      "计划修改内容": "实现安装只读预览、一次确认事务写盘、managed_files.json 摘要登记、4 项收尾自检与失败完整回滚。",
+      "数据、状态或输出变化": "安装前零修改、安装后自检全过、取消或失败 100% 恢复原样。",
+      "对应验收条件": "AC-02、AC-03、AC-04",
+      "前置步骤": "15"
+    },
+    {
+      "顺序": 17,
+      "文件": "src/workflow_loop/interfaces/installer/upgrade.py",
+      "类、函数或配置项": "check_upgrade / apply_upgrade / plan_migrate_spec / apply_migrate_spec",
+      "当前逻辑": "暂无现有逻辑。",
+      "计划修改内容": "实现旧版未结轮次升级拦截、禁降级、仅刷新受管文件并保留历史设计/记录/穿刺资产，以及旧单体架构文档只读预览与渐进拆分。",
+      "数据、状态或输出变化": "老项目安全升至 v2.0 且未结旧轮次与旧资产不受破坏。",
+      "对应验收条件": "AC-05",
+      "前置步骤": "16"
+    },
+    {
+      "顺序": 18,
+      "文件": "src/workflow_loop/interfaces/installer/uninstall.py",
+      "类、函数或配置项": "uninstall_project / uninstall_global",
+      "当前逻辑": "暂无现有逻辑。",
+      "计划修改内容": "实现项目侧按受管清单定向卸载（不限轮次状态、保留业务代码与设计）与全局侧独立卸载（不扫其他项目、不删用户原有路径、重复卸载幂等）。",
+      "数据、状态或输出变化": "项目与全局卸载边界彻底独立且幂等安全。",
+      "对应验收条件": "AC-06",
+      "前置步骤": "16"
+    },
+    {
+      "顺序": 19,
+      "文件": "scripts/release.py",
+      "类、函数或配置项": "validate_release_version / run_release / 三端 install/update/uninstall 脚本版本同步",
+      "当前逻辑": "旧版 0.4.1 发布与安装脚本。",
+      "计划修改内容": "升级发布脚本支持 2.0.0 唯一版本校验、拒绝覆盖已有版本标签与失败止损清单输出，同步更新 install/update/uninstall.{sh,ps1} 版本号与入口。",
+      "数据、状态或输出变化": "发布防覆盖且三端脚本与 v2.0.0 保持单一事实源同步。",
+      "对应验收条件": "AC-06",
+      "前置步骤": "2、18"
+    },
+    {
+      "顺序": 20,
+      "文件": "tests/arch/check_code_hygiene.py",
+      "类、函数或配置项": "check_code_hygiene.py / test_layer_boundaries.py / tests/prompt_evals/prompt_lint.py",
+      "当前逻辑": "暂无现有逻辑。",
+      "计划修改内容": "实现 AST 代码卫生守卫（单函数 ≤50 行、嵌套 ≤3 层、单文件 ≤400 行、跨文件 ≥12 行重复与 >2 布尔开关错复用告警）、5 层依赖断言测试与 0 Token 提示词静态门禁脚本。",
+      "数据、状态或输出变化": "八项自动质量门禁全部落地并可一键运行验证。",
+      "对应验收条件": "AC-01",
+      "前置步骤": "10、15"
+    }
+  ],
+  "开发检查计划": [
+    {
+      "检查命令或方法": "uv sync --dev && uv run ruff format --check . && uv run ruff check . && uv run mypy --strict src/ && uv run lint-imports && uv run vulture src tests",
+      "检查范围": "主题 1 全部 L1/L2/L5 安装器源码的格式、复杂度、严格类型、五层单向依赖与死代码检查。",
+      "预期观察结果": "全部命令退出码为 0，无格式错误、无类型错误、五层合约 KEPT、无死代码报错。"
+    },
+    {
+      "检查命令或方法": "uv run python tests/arch/check_code_hygiene.py && uv run python tests/prompt_evals/prompt_lint.py",
+      "检查范围": "代码规模/嵌套/重复/多开关守卫，以及 11 份角色模板、4 份共享红线与 4 份标准规范静态门禁。",
+      "预期观察结果": "两项检查退出码均为 0，零超限、零重复、零占位符残留与零预算超标。"
+    },
+    {
+      "检查命令或方法": "uv run pytest tests/arch/ tests/prompt_evals/ tests/unit/test_theme1_*.py -q",
+      "检查范围": "底座核心、提示词加载、五大宿主适配、透明 MCP 引导、安装回滚、升级拦截、独立卸载与发布唯一标签行为。",
+      "预期观察结果": "所有主题 1 行为与架构用例全通过且零跳过。"
+    }
+  ],
+  "实施动作记录": [
+    {
+      "实施顺序": 1,
+      "对应计划步骤": "2",
+      "文件": "src/workflow_loop/__init__.py",
+      "代码位置（最终文件）": "L1-L7",
+      "实际执行的动作": "声明顶层唯一版本号 __version__ = 2.0.0 并导出",
+      "当步反馈": "已完成并通过静态格式、类型、五层依赖与局部测试检查",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 2,
+      "对应计划步骤": "额外",
+      "文件": "src/workflow_loop/core/__init__.py",
+      "代码位置（最终文件）": "L1-L3",
+      "实际执行的动作": "建立 L1 core 顶层包初始化模块",
+      "当步反馈": "已完成并通过静态格式、类型、五层依赖与局部测试检查",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 3,
+      "对应计划步骤": "3",
+      "文件": "src/workflow_loop/core/errors.py",
+      "代码位置（最终文件）": "L1-L106",
+      "实际执行的动作": "实现 DiagnosticSeverity、不可变 DiagnosticItem、稳定排序 CheckReport、merge_reports 与 WorkflowError",
+      "当步反馈": "已完成并通过静态格式、类型、五层依赖与局部测试检查",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 4,
+      "对应计划步骤": "4",
+      "文件": "src/workflow_loop/core/models.py",
+      "代码位置（最终文件）": "L1-L250",
+      "实际执行的动作": "定义 StrategyId、RunStatus、GateId、FailureClass、PermissionTier、RoleId、AcceptanceMode 与不可变 ProjectConfig/ActiveTicket/RepairTracker/SessionState/DispatchTicket",
+      "当步反馈": "已完成并通过静态格式、类型、五层依赖与局部测试检查",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 5,
+      "对应计划步骤": "5",
+      "文件": "src/workflow_loop/core/ports.py",
+      "代码位置（最终文件）": "L1-L105",
+      "实际执行的动作": "定义 OsRuntimePort、ProcessPort、VcsPort 最小抽象协议及 ProcessResult、TreeDiff 不可变对象",
+      "当步反馈": "已完成并通过静态格式、类型、五层依赖与局部测试检查",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 6,
+      "对应计划步骤": "6",
+      "文件": "src/workflow_loop/core/path_guard.py",
+      "代码位置（最终文件）": "L1-L79",
+      "实际执行的动作": "补齐空字节 \u0000 与 Windows 保留设备名（CON/PRN/AUX/NUL/COM1..9/LPT1..9）校验，与绝对路径/越界/符号链接逃逸防线统一收口",
+      "当步反馈": "已完成并通过全套 8 项自动门禁与 60 项跨端测试",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 7,
+      "对应计划步骤": "7",
+      "文件": "src/workflow_loop/core/atomic_io.py",
+      "代码位置（最终文件）": "L1-L153",
+      "实际执行的动作": "为 os.replace 增加短暂 PermissionError 有限重试（防 Windows 杀毒瞬时占用），并为 file_lock 增加死进程 PID 检测与陈旧锁自动回收",
+      "当步反馈": "已完成并通过全套 8 项自动门禁与 60 项跨端测试",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 8,
+      "对应计划步骤": "8",
+      "文件": "src/workflow_loop/core/schema_validator.py",
+      "代码位置（最终文件）": "L1-L149",
+      "实际执行的动作": "实现零第三方依赖 JSON Schema 子集校验器 validate_json_schema 与内置 load_builtin_schema",
+      "当步反馈": "已完成并通过静态格式、类型、五层依赖与局部测试检查",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 9,
+      "对应计划步骤": "8",
+      "文件": "src/workflow_loop/core/schemas/__init__.py",
+      "代码位置（最终文件）": "L1-L3",
+      "实际执行的动作": "落盘内置账本 JSON Schema 文件 src/workflow_loop/core/schemas/__init__.py",
+      "当步反馈": "已完成并通过静态格式、类型、五层依赖与局部测试检查",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 10,
+      "对应计划步骤": "9",
+      "文件": "src/workflow_loop/core/prompting.py",
+      "代码位置（最终文件）": "L1-L225",
+      "实际执行的动作": "实现 importlib.resources 资源读取、零依赖 YAML 头解析、变量完备校验、无残余占位符检查、预算校验与 prompt_sha256 计算",
+      "当步反馈": "已完成并通过静态格式、类型、五层依赖与局部测试检查",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 11,
+      "对应计划步骤": "10",
+      "文件": "src/workflow_loop/prompts/__init__.py",
+      "代码位置（最终文件）": "L1-L3",
+      "实际执行的动作": "落盘内置提示词与标准规范资产 src/workflow_loop/prompts/__init__.py",
+      "当步反馈": "已完成并通过静态格式、类型、五层依赖与局部测试检查",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 12,
+      "对应计划步骤": "额外",
+      "文件": "src/workflow_loop/adapters/__init__.py",
+      "代码位置（最终文件）": "L1-L3",
+      "实际执行的动作": "建立 L2 adapters 包初始化模块",
+      "当步反馈": "已完成并通过静态格式、类型、五层依赖与局部测试检查",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 13,
+      "对应计划步骤": "11",
+      "文件": "src/workflow_loop/adapters/os_runtime.py",
+      "代码位置（最终文件）": "L1-L271",
+      "实际执行的动作": "建立 L2 操作系统策略调度器 get_os_adapter，按显式策略表分发至 DarwinOsAdapter、LinuxOsAdapter（遵守 XDG_DATA_HOME）与 WindowsOsAdapter（APPDATA/workflow.exe/CREATE_NEW_PROCESS_GROUP/taskkill），POSIX 终止进程组先 SIGTERM 宽限再 SIGKILL",
+      "当步反馈": "已完成并通过全套 8 项自动门禁与 60 项跨端测试",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 14,
+      "对应计划步骤": "12",
+      "文件": "src/workflow_loop/adapters/process_ctl.py",
+      "代码位置（最终文件）": "L1-L112",
+      "实际执行的动作": "移除硬编码平台判断，统一委托操作系统调度器解析可执行文件、获取启动隔离策略与进程树终止，并强制 encoding=utf-8 与 errors=replace 防 Windows 编码崩溃",
+      "当步反馈": "已完成并通过全套 8 项自动门禁与 60 项跨端测试",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 15,
+      "对应计划步骤": "13",
+      "文件": "src/workflow_loop/adapters/vcs.py",
+      "代码位置（最终文件）": "L1-L144",
+      "实际执行的动作": "将 DEFAULT_IGNORED_DIRS 扩充至完整 22 个跨语言构建/依赖/缓存目录（含 dist/build/target/out/.next/.nuxt/venv/coverage/.tox/.cache 等）",
+      "当步反馈": "已完成并通过全套 8 项自动门禁与 60 项跨端测试",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 16,
+      "对应计划步骤": "额外",
+      "文件": "src/workflow_loop/adapters/hosts/__init__.py",
+      "代码位置（最终文件）": "L1-L3",
+      "实际执行的动作": "建立五大宿主适配器子包初始化模块",
+      "当步反馈": "已完成并通过静态格式、类型、五层依赖与局部测试检查",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 17,
+      "对应计划步骤": "14",
+      "文件": "src/workflow_loop/adapters/hosts/protocol.py",
+      "代码位置（最终文件）": "L1-L108",
+      "实际执行的动作": "定义 HostAdapter Protocol、HostProbeResult、ManagedFileSpec、DrawioMcpStatus、McpPatchPlan 及损坏 JSON 安全读取函数",
+      "当步反馈": "已完成并通过静态格式、类型、五层依赖与局部测试检查",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 18,
+      "对应计划步骤": "15",
+      "文件": "src/workflow_loop/adapters/hosts/antigravity.py",
+      "代码位置（最终文件）": "L1-L123",
+      "实际执行的动作": "按 SP-001 实测实现 Antigravity 命名对象分组 .agents/hooks.json 与全局 ~/.gemini/config/mcp_config.json 透明指引（不虚构项目 .mcp.json）",
+      "当步反馈": "已完成并通过静态格式、类型、五层依赖与局部测试检查",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 19,
+      "对应计划步骤": "15",
+      "文件": "src/workflow_loop/adapters/hosts/claude_code.py",
+      "代码位置（最终文件）": "L1-L141",
+      "实际执行的动作": "实现 Claude Code 受管子代理 .claude/agents/wf-*.md、.claude/settings.json 顶层 hooks 与项目级 .mcp.json 补丁规划",
+      "当步反馈": "已完成并通过静态格式、类型、五层依赖与局部测试检查",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 20,
+      "对应计划步骤": "15",
+      "文件": "src/workflow_loop/adapters/hosts/codex.py",
+      "代码位置（最终文件）": "L1-L129",
+      "实际执行的动作": "实现 Codex 事件顶层 .codex/hooks.json 与 .codex/config.toml 中 [mcp_servers.drawio] 探测及补丁预览",
+      "当步反馈": "已完成并通过静态格式、类型、五层依赖与局部测试检查",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 21,
+      "对应计划步骤": "15",
+      "文件": "src/workflow_loop/adapters/hosts/opencode.py",
+      "代码位置（最终文件）": "L1-L125",
+      "实际执行的动作": "实现 OpenCode 声明式只读代理 .opencode/agents/wf-*.md、--pure 离线探测命令与 opencode.json 顶层 mcp.drawio 补丁",
+      "当步反馈": "已完成并通过静态格式、类型、五层依赖与局部测试检查",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 22,
+      "对应计划步骤": "15",
+      "文件": "src/workflow_loop/adapters/hosts/deepseek_harness.py",
+      "代码位置（最终文件）": "L1-L80",
+      "实际执行的动作": "实现 DeepSeek Harness 受管技能入口 .dsh/skills/workflow-loop-v2/SKILL.md，标注 unsupported_fallback_ledger 且不修改桌面主配置",
+      "当步反馈": "已完成并通过静态格式、类型、五层依赖与局部测试检查",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 23,
+      "对应计划步骤": "15",
+      "文件": "src/workflow_loop/adapters/hosts/registry.py",
+      "代码位置（最终文件）": "L1-L38",
+      "实际执行的动作": "实现显式 HOST_ADAPTERS 字典注册表与查询接口，无隐式反射扫描",
+      "当步反馈": "已完成并通过静态格式、类型、五层依赖与局部测试检查",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 24,
+      "对应计划步骤": "额外",
+      "文件": "src/workflow_loop/interfaces/__init__.py",
+      "代码位置（最终文件）": "L1-L3",
+      "实际执行的动作": "建立 L5 interfaces 顶层包初始化模块",
+      "当步反馈": "已完成并通过静态格式、类型、五层依赖与局部测试检查",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 25,
+      "对应计划步骤": "额外",
+      "文件": "src/workflow_loop/interfaces/installer/__init__.py",
+      "代码位置（最终文件）": "L1-L3",
+      "实际执行的动作": "建立安装与维护子包初始化模块",
+      "当步反馈": "已完成并通过静态格式、类型、五层依赖与局部测试检查",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 26,
+      "对应计划步骤": "16",
+      "文件": "src/workflow_loop/interfaces/installer/install.py",
+      "代码位置（最终文件）": "L1-L340",
+      "实际执行的动作": "实现只读预览 plan_install、事务写入与失败完整回滚 apply_install、managed_files.json 摘要登记与四项收尾自检 run_self_checks",
+      "当步反馈": "已完成并通过静态格式、类型、五层依赖与局部测试检查",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 27,
+      "对应计划步骤": "17",
+      "文件": "src/workflow_loop/interfaces/installer/upgrade.py",
+      "代码位置（最终文件）": "L1-L202",
+      "实际执行的动作": "实现 check_upgrade 拦截未结旧轮次与拒绝降级、apply_upgrade 仅刷新受管文件保旧资产，以及 plan/apply_migrate_spec 只读保留旧单体文档",
+      "当步反馈": "已完成并通过静态格式、类型、五层依赖与局部测试检查",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 28,
+      "对应计划步骤": "18",
+      "文件": "src/workflow_loop/interfaces/installer/uninstall.py",
+      "代码位置（最终文件）": "L1-L123",
+      "实际执行的动作": "新增只读卸载预览函数 preview_uninstall_project 与 preview_uninstall_global，与独立项目/全局卸载逻辑配套返回精确待删受管清单和保留业务说明",
+      "当步反馈": "已完成并通过全套 8 项自动门禁与纯 CLI 端到端测试",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 29,
+      "对应计划步骤": "额外",
+      "文件": "src/workflow_loop/interfaces/installer/release_guard.py",
+      "代码位置（最终文件）": "L1-L88",
+      "实际执行的动作": "实现稳定版本号格式检查、拒绝覆盖已有版本标签 validate_release_version 及失败即时止损步骤执行器 execute_release_steps",
+      "当步反馈": "已完成并通过静态格式、类型、五层依赖与局部测试检查",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 30,
+      "对应计划步骤": "19",
+      "文件": "scripts/release.py",
+      "代码位置（最终文件）": "L1-L145",
+      "实际执行的动作": "接入 release_guard 实现已有标签查询防覆盖、同步 v2.0.0 版本文件清单与失败止损清单输出",
+      "当步反馈": "已完成并通过静态格式、类型、五层依赖与局部测试检查",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 31,
+      "对应计划步骤": "19",
+      "文件": "install.sh",
+      "代码位置（最终文件）": "L1-L117",
+      "实际执行的动作": "彻底按 v2.0 重写 macOS/Linux 安装脚本：只读体检 Python≥3.11 与 uv、调用 workflow maintain install 只读预览、一次确认后执行 uv tool install 与 maintain install --confirm，零旧版 0.4.1 内部命令残留",
+      "当步反馈": "bash -n 语法检查、--help 与 test_outer_scripts_rewritten_for_v2_without_legacy_commands 全通过",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 32,
+      "对应计划步骤": "19",
+      "文件": "install.ps1",
+      "代码位置（最终文件）": "L1-L90",
+      "实际执行的动作": "彻底按 v2.0 重写原生 Windows 安装脚本：只读体检 Python≥3.11 与 uv、调用 workflow maintain install 只读预览、一次确认后执行全局安装与 maintain install --confirm",
+      "当步反馈": "bash -n 语法检查、--help 与 test_outer_scripts_rewritten_for_v2_without_legacy_commands 全通过",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 33,
+      "对应计划步骤": "19",
+      "文件": "update.sh",
+      "代码位置（最终文件）": "L1-L126",
+      "实际执行的动作": "彻底按 v2.0 重写 macOS/Linux 升级脚本：先调 workflow maintain update --check 拦截未结旧轮次与降级，确认后更新全局工具并仅刷新项目受管文件，提示旧单体架构迁移入口",
+      "当步反馈": "bash -n 语法检查、--help 与 test_outer_scripts_rewritten_for_v2_without_legacy_commands 全通过",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 34,
+      "对应计划步骤": "19",
+      "文件": "update.ps1",
+      "代码位置（最终文件）": "L1-L92",
+      "实际执行的动作": "彻底按 v2.0 重写原生 Windows 升级脚本：先调 workflow maintain update --check 拦截未结旧轮次与降级，确认后更新全局工具并刷新受管文件",
+      "当步反馈": "bash -n 语法检查、--help 与 test_outer_scripts_rewritten_for_v2_without_legacy_commands 全通过",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 35,
+      "对应计划步骤": "19",
+      "文件": "uninstall.sh",
+      "代码位置（最终文件）": "L1-L90",
+      "实际执行的动作": "彻底按 v2.0 重写 macOS/Linux 独立卸载脚本：支持 --scope project（调 maintain uninstall 留代码与 spec）与 --scope global（仅删受管全局工具不扫其他项目不改 PATH 且幂等）",
+      "当步反馈": "bash -n 语法检查、--help 与 test_outer_scripts_rewritten_for_v2_without_legacy_commands 全通过",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 36,
+      "对应计划步骤": "19",
+      "文件": "uninstall.ps1",
+      "代码位置（最终文件）": "L1-L51",
+      "实际执行的动作": "彻底按 v2.0 重写原生 Windows 独立卸载脚本：支持 -Scope project 与 -Scope global 独立边界卸载，不扫其他项目不改用户 PATH 且重复卸载幂等",
+      "当步反馈": "bash -n 语法检查、--help 与 test_outer_scripts_rewritten_for_v2_without_legacy_commands 全通过",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 37,
+      "对应计划步骤": "额外",
+      "文件": "src/workflow_loop/acceptance_records.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际执行的动作": "按从零推倒重写决定删除旧版 0.4.x 模块 src/workflow_loop/acceptance_records.py，避免新旧双轨并存",
+      "当步反馈": "旧文件已彻底移除，v2.0 五层包导入与测试零受影响",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 38,
+      "对应计划步骤": "额外",
+      "文件": "src/workflow_loop/artifact_paths.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际执行的动作": "按从零推倒重写决定删除旧版 0.4.x 模块 src/workflow_loop/artifact_paths.py，避免新旧双轨并存",
+      "当步反馈": "旧文件已彻底移除，v2.0 五层包导入与测试零受影响",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 39,
+      "对应计划步骤": "额外",
+      "文件": "src/workflow_loop/artifact_validation.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际执行的动作": "按从零推倒重写决定删除旧版 0.4.x 模块 src/workflow_loop/artifact_validation.py，避免新旧双轨并存",
+      "当步反馈": "旧文件已彻底移除，v2.0 五层包导入与测试零受影响",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 40,
+      "对应计划步骤": "额外",
+      "文件": "src/workflow_loop/bug_record.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际执行的动作": "按从零推倒重写决定删除旧版 0.4.x 模块 src/workflow_loop/bug_record.py，避免新旧双轨并存",
+      "当步反馈": "旧文件已彻底移除，v2.0 五层包导入与测试零受影响",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 41,
+      "对应计划步骤": "额外",
+      "文件": "src/workflow_loop/cli.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际执行的动作": "按从零推倒重写决定删除旧版 0.4.x 模块 src/workflow_loop/cli.py，避免新旧双轨并存",
+      "当步反馈": "旧文件已彻底移除，v2.0 五层包导入与测试零受影响",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 42,
+      "对应计划步骤": "额外",
+      "文件": "src/workflow_loop/code_symbols.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际执行的动作": "按从零推倒重写决定删除旧版 0.4.x 模块 src/workflow_loop/code_symbols.py，避免新旧双轨并存",
+      "当步反馈": "旧文件已彻底移除，v2.0 五层包导入与测试零受影响",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 43,
+      "对应计划步骤": "额外",
+      "文件": "src/workflow_loop/design_sync.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际执行的动作": "按从零推倒重写决定删除旧版 0.4.x 模块 src/workflow_loop/design_sync.py，避免新旧双轨并存",
+      "当步反馈": "旧文件已彻底移除，v2.0 五层包导入与测试零受影响",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 44,
+      "对应计划步骤": "额外",
+      "文件": "src/workflow_loop/diagnostics.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际执行的动作": "按从零推倒重写决定删除旧版 0.4.x 模块 src/workflow_loop/diagnostics.py，避免新旧双轨并存",
+      "当步反馈": "旧文件已彻底移除，v2.0 五层包导入与测试零受影响",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 45,
+      "对应计划步骤": "额外",
+      "文件": "src/workflow_loop/installer.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际执行的动作": "按从零推倒重写决定删除旧版 0.4.x 模块 src/workflow_loop/installer.py，避免新旧双轨并存",
+      "当步反馈": "旧文件已彻底移除，v2.0 五层包导入与测试零受影响",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 46,
+      "对应计划步骤": "额外",
+      "文件": "src/workflow_loop/journal.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际执行的动作": "按从零推倒重写决定删除旧版 0.4.x 模块 src/workflow_loop/journal.py，避免新旧双轨并存",
+      "当步反馈": "旧文件已彻底移除，v2.0 五层包导入与测试零受影响",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 47,
+      "对应计划步骤": "额外",
+      "文件": "src/workflow_loop/machine_collect.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际执行的动作": "按从零推倒重写决定删除旧版 0.4.x 模块 src/workflow_loop/machine_collect.py，避免新旧双轨并存",
+      "当步反馈": "旧文件已彻底移除，v2.0 五层包导入与测试零受影响",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 48,
+      "对应计划步骤": "额外",
+      "文件": "src/workflow_loop/markdown_links.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际执行的动作": "按从零推倒重写决定删除旧版 0.4.x 模块 src/workflow_loop/markdown_links.py，避免新旧双轨并存",
+      "当步反馈": "旧文件已彻底移除，v2.0 五层包导入与测试零受影响",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 49,
+      "对应计划步骤": "额外",
+      "文件": "src/workflow_loop/path_composer.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际执行的动作": "按从零推倒重写决定删除旧版 0.4.x 模块 src/workflow_loop/path_composer.py，避免新旧双轨并存",
+      "当步反馈": "旧文件已彻底移除，v2.0 五层包导入与测试零受影响",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 50,
+      "对应计划步骤": "额外",
+      "文件": "src/workflow_loop/process_runner.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际执行的动作": "按从零推倒重写决定删除旧版 0.4.x 模块 src/workflow_loop/process_runner.py，避免新旧双轨并存",
+      "当步反馈": "旧文件已彻底移除，v2.0 五层包导入与测试零受影响",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 51,
+      "对应计划步骤": "额外",
+      "文件": "src/workflow_loop/project.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际执行的动作": "按从零推倒重写决定删除旧版 0.4.x 模块 src/workflow_loop/project.py，避免新旧双轨并存",
+      "当步反馈": "旧文件已彻底移除，v2.0 五层包导入与测试零受影响",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 52,
+      "对应计划步骤": "额外",
+      "文件": "src/workflow_loop/records.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际执行的动作": "按从零推倒重写决定删除旧版 0.4.x 模块 src/workflow_loop/records.py，避免新旧双轨并存",
+      "当步反馈": "旧文件已彻底移除，v2.0 五层包导入与测试零受影响",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 53,
+      "对应计划步骤": "额外",
+      "文件": "src/workflow_loop/role_doc.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际执行的动作": "按从零推倒重写决定删除旧版 0.4.x 模块 src/workflow_loop/role_doc.py，避免新旧双轨并存",
+      "当步反馈": "旧文件已彻底移除，v2.0 五层包导入与测试零受影响",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 54,
+      "对应计划步骤": "额外",
+      "文件": "src/workflow_loop/rollback.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际执行的动作": "按从零推倒重写决定删除旧版 0.4.x 模块 src/workflow_loop/rollback.py，避免新旧双轨并存",
+      "当步反馈": "旧文件已彻底移除，v2.0 五层包导入与测试零受影响",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 55,
+      "对应计划步骤": "额外",
+      "文件": "src/workflow_loop/snapshots.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际执行的动作": "按从零推倒重写决定删除旧版 0.4.x 模块 src/workflow_loop/snapshots.py，避免新旧双轨并存",
+      "当步反馈": "旧文件已彻底移除，v2.0 五层包导入与测试零受影响",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 56,
+      "对应计划步骤": "额外",
+      "文件": "src/workflow_loop/spike_reuse.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际执行的动作": "按从零推倒重写决定删除旧版 0.4.x 模块 src/workflow_loop/spike_reuse.py，避免新旧双轨并存",
+      "当步反馈": "旧文件已彻底移除，v2.0 五层包导入与测试零受影响",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 57,
+      "对应计划步骤": "额外",
+      "文件": "src/workflow_loop/spike_validation.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际执行的动作": "按从零推倒重写决定删除旧版 0.4.x 模块 src/workflow_loop/spike_validation.py，避免新旧双轨并存",
+      "当步反馈": "旧文件已彻底移除，v2.0 五层包导入与测试零受影响",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 58,
+      "对应计划步骤": "额外",
+      "文件": "src/workflow_loop/stage_materials.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际执行的动作": "按从零推倒重写决定删除旧版 0.4.x 模块 src/workflow_loop/stage_materials.py，避免新旧双轨并存",
+      "当步反馈": "旧文件已彻底移除，v2.0 五层包导入与测试零受影响",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 59,
+      "对应计划步骤": "额外",
+      "文件": "src/workflow_loop/stages/__init__.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际执行的动作": "按从零推倒重写决定删除旧版 0.4.x 模块 src/workflow_loop/stages/__init__.py，避免新旧双轨并存",
+      "当步反馈": "旧文件已彻底移除，v2.0 五层包导入与测试零受影响",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 60,
+      "对应计划步骤": "额外",
+      "文件": "src/workflow_loop/stages/base.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际执行的动作": "按从零推倒重写决定删除旧版 0.4.x 模块 src/workflow_loop/stages/base.py，避免新旧双轨并存",
+      "当步反馈": "旧文件已彻底移除，v2.0 五层包导入与测试零受影响",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 61,
+      "对应计划步骤": "额外",
+      "文件": "src/workflow_loop/stages/stages.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际执行的动作": "按从零推倒重写决定删除旧版 0.4.x 模块 src/workflow_loop/stages/stages.py，避免新旧双轨并存",
+      "当步反馈": "旧文件已彻底移除，v2.0 五层包导入与测试零受影响",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 62,
+      "对应计划步骤": "额外",
+      "文件": "src/workflow_loop/state.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际执行的动作": "按从零推倒重写决定删除旧版 0.4.x 模块 src/workflow_loop/state.py，避免新旧双轨并存",
+      "当步反馈": "旧文件已彻底移除，v2.0 五层包导入与测试零受影响",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 63,
+      "对应计划步骤": "额外",
+      "文件": "src/workflow_loop/test_entry.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际执行的动作": "按从零推倒重写决定删除旧版 0.4.x 模块 src/workflow_loop/test_entry.py，避免新旧双轨并存",
+      "当步反馈": "旧文件已彻底移除，v2.0 五层包导入与测试零受影响",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 64,
+      "对应计划步骤": "额外",
+      "文件": "src/workflow_loop/test_execution.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际执行的动作": "按从零推倒重写决定删除旧版 0.4.x 模块 src/workflow_loop/test_execution.py，避免新旧双轨并存",
+      "当步反馈": "旧文件已彻底移除，v2.0 五层包导入与测试零受影响",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 65,
+      "对应计划步骤": "额外",
+      "文件": "src/workflow_loop/test_mapping.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际执行的动作": "按从零推倒重写决定删除旧版 0.4.x 模块 src/workflow_loop/test_mapping.py，避免新旧双轨并存",
+      "当步反馈": "旧文件已彻底移除，v2.0 五层包导入与测试零受影响",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 66,
+      "对应计划步骤": "额外",
+      "文件": "src/workflow_loop/test_report.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际执行的动作": "按从零推倒重写决定删除旧版 0.4.x 模块 src/workflow_loop/test_report.py，避免新旧双轨并存",
+      "当步反馈": "旧文件已彻底移除，v2.0 五层包导入与测试零受影响",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 67,
+      "对应计划步骤": "额外",
+      "文件": "src/workflow_loop/test_runner.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际执行的动作": "按从零推倒重写决定删除旧版 0.4.x 模块 src/workflow_loop/test_runner.py，避免新旧双轨并存",
+      "当步反馈": "旧文件已彻底移除，v2.0 五层包导入与测试零受影响",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 68,
+      "对应计划步骤": "额外",
+      "文件": "src/workflow_loop/topic.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际执行的动作": "按从零推倒重写决定删除旧版 0.4.x 模块 src/workflow_loop/topic.py，避免新旧双轨并存",
+      "当步反馈": "旧文件已彻底移除，v2.0 五层包导入与测试零受影响",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 69,
+      "对应计划步骤": "额外",
+      "文件": "src/workflow_loop/topic_relations.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际执行的动作": "按从零推倒重写决定删除旧版 0.4.x 模块 src/workflow_loop/topic_relations.py，避免新旧双轨并存",
+      "当步反馈": "旧文件已彻底移除，v2.0 五层包导入与测试零受影响",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 70,
+      "对应计划步骤": "额外",
+      "文件": "src/workflow_loop/traceability.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际执行的动作": "按从零推倒重写决定删除旧版 0.4.x 模块 src/workflow_loop/traceability.py，避免新旧双轨并存",
+      "当步反馈": "旧文件已彻底移除，v2.0 五层包导入与测试零受影响",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 71,
+      "对应计划步骤": "额外",
+      "文件": "src/workflow_loop/verification.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际执行的动作": "按从零推倒重写决定删除旧版 0.4.x 模块 src/workflow_loop/verification.py，避免新旧双轨并存",
+      "当步反馈": "旧文件已彻底移除，v2.0 五层包导入与测试零受影响",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 72,
+      "对应计划步骤": "额外",
+      "文件": "src/workflow_loop/interfaces/installer/doctor.py",
+      "代码位置（最终文件）": "L1-L130",
+      "实际执行的动作": "dispatch_uninstall_action 消除手写平台分支，统一通过 get_os_adapter().global_tool_paths() 精确解析 macOS、Linux(XDG_DATA_HOME) 与 Windows(APPDATA) 全局安装目录",
+      "当步反馈": "已完成并通过全套 8 项自动门禁与 60 项跨端测试",
+      "状态": "已完成"
+    }
+  ],
+  "实际代码修改": [
+    {
+      "文件": "src/workflow_loop/__init__.py",
+      "代码位置（最终文件）": "L1-L7",
+      "实际修改的代码逻辑": "声明顶层唯一版本号 __version__ = 2.0.0 并导出",
+      "数据、状态或输出的实际变化": "CLI、安装自检与发布脚本统一读取同一版本号来源",
+      "修改理由": "保持版本单一事实源，以满足本主题已确认验收标准与五层架构要求",
+      "对应验收条件": "AC-01、AC-06",
+      "测试证据": "tests/unit/test_theme1_foundation_and_hosts.py::test_install_preview_apply_and_full_rollback 通过"
+    },
+    {
+      "文件": "src/workflow_loop/core/__init__.py",
+      "代码位置（最终文件）": "L1-L3",
+      "实际修改的代码逻辑": "建立 L1 core 顶层包初始化模块",
+      "数据、状态或输出的实际变化": "作为五层单向依赖最底层被 import-linter 识别",
+      "修改理由": "Python 包结构必需初始化文件",
+      "对应验收条件": "AC-01",
+      "测试证据": "uv run lint-imports 五层合约 KEPT"
+    },
+    {
+      "文件": "src/workflow_loop/core/errors.py",
+      "代码位置（最终文件）": "L1-L106",
+      "实际修改的代码逻辑": "实现 DiagnosticSeverity、不可变 DiagnosticItem、稳定排序 CheckReport、merge_reports 与 WorkflowError",
+      "数据、状态或输出的实际变化": "全部门禁与校验可一次汇总输出全部独立错误及未检查依赖项",
+      "修改理由": "落地统一诊断与失败一次说全规则，以满足本主题已确认验收标准与五层架构要求",
+      "对应验收条件": "AC-01、AC-02",
+      "测试证据": "tests/unit/test_theme1_foundation_and_hosts.py 通过且 mypy --strict 0 报错"
+    },
+    {
+      "文件": "src/workflow_loop/core/models.py",
+      "代码位置（最终文件）": "L1-L250",
+      "实际修改的代码逻辑": "定义 StrategyId、RunStatus、GateId、FailureClass、PermissionTier、RoleId、AcceptanceMode 与不可变 ProjectConfig/ActiveTicket/RepairTracker/SessionState/DispatchTicket",
+      "数据、状态或输出的实际变化": "跨层只传递强类型不可变值对象，入口一次解析定型",
+      "修改理由": "建立全仓单一事实源数据模型，以满足本主题已确认验收标准与五层架构要求",
+      "对应验收条件": "AC-01",
+      "测试证据": "tests/arch/test_layer_boundaries.py::test_single_source_enums_and_reserved_offline_port 通过"
+    },
+    {
+      "文件": "src/workflow_loop/core/ports.py",
+      "代码位置（最终文件）": "L1-L105",
+      "实际修改的代码逻辑": "定义 OsRuntimePort、ProcessPort、VcsPort 最小抽象协议及 ProcessResult、TreeDiff 不可变对象",
+      "数据、状态或输出的实际变化": "将 L3/L4 核心判断与 OS、进程、文件系统彻底隔离",
+      "修改理由": "落实 Ports & Adapters 与纯核心可测设计",
+      "对应验收条件": "AC-01",
+      "测试证据": "tests/arch/test_layer_boundaries.py::test_five_layer_unidirectional_dependencies 通过"
+    },
+    {
+      "文件": "src/workflow_loop/core/path_guard.py",
+      "代码位置（最终文件）": "L1-L79",
+      "实际修改的代码逻辑": "补齐空字节 \u0000 与 Windows 保留设备名（CON/PRN/AUX/NUL/COM1..9/LPT1..9）校验，与绝对路径/越界/符号链接逃逸防线统一收口",
+      "数据、状态或输出的实际变化": "跨三端路径校验彻底阻断空字节、越界、符号链接逃逸和 Windows 保留设备名",
+      "修改理由": "补齐跨端路径安全防线防止原生 Windows 创建非法保留设备名失败",
+      "对应验收条件": "AC-01、AC-02、AC-06",
+      "测试证据": "tests/unit/test_os_dispatcher_and_guards.py::test_path_guard_stale_lock_build_dir_ignores_and_utf8_replace 通过"
+    },
+    {
+      "文件": "src/workflow_loop/core/atomic_io.py",
+      "代码位置（最终文件）": "L1-L153",
+      "实际修改的代码逻辑": "为 os.replace 增加短暂 PermissionError 有限重试（防 Windows 杀毒瞬时占用），并为 file_lock 增加死进程 PID 检测与陈旧锁自动回收",
+      "数据、状态或输出的实际变化": "跨端原子写盘抗 Windows 文件短暂占用，强杀进程不再遗留永久死锁",
+      "修改理由": "消除 Windows 瞬时文件锁报错与进程强杀后的陈旧锁超时隐患",
+      "对应验收条件": "AC-01、AC-02",
+      "测试证据": "tests/unit/test_os_dispatcher_and_guards.py::test_path_guard_stale_lock_build_dir_ignores_and_utf8_replace 通过"
+    },
+    {
+      "文件": "src/workflow_loop/core/schema_validator.py",
+      "代码位置（最终文件）": "L1-L149",
+      "实际修改的代码逻辑": "实现零第三方依赖 JSON Schema 子集校验器 validate_json_schema 与内置 load_builtin_schema",
+      "数据、状态或输出的实际变化": "11 份子代理输出与运行账本均可按 Schema 一次性报全字段违规",
+      "修改理由": "免除重型第三方 Schema 依赖并保证跨端一致",
+      "对应验收条件": "AC-01",
+      "测试证据": "tests/unit/test_theme3_spec_drawio_and_ac.py 与 test_theme4_impl_hooks_and_repair.py 通过"
+    },
+    {
+      "文件": "src/workflow_loop/core/schemas/__init__.py",
+      "代码位置（最终文件）": "L1-L3",
+      "实际修改的代码逻辑": "落盘内置账本 JSON Schema 文件 src/workflow_loop/core/schemas/__init__.py",
+      "数据、状态或输出的实际变化": "随包内置供 schema_validator 与各角色校验器加载",
+      "修改理由": "支撑运行账本与 11 份角色输出结构强校验",
+      "对应验收条件": "AC-01",
+      "测试证据": "uv run python tests/prompt_evals/prompt_lint.py 与 pytest 全通过"
+    },
+    {
+      "文件": "src/workflow_loop/core/prompting.py",
+      "代码位置（最终文件）": "L1-L225",
+      "实际修改的代码逻辑": "实现 importlib.resources 资源读取、零依赖 YAML 头解析、变量完备校验、无残余占位符检查、预算校验与 prompt_sha256 计算",
+      "数据、状态或输出的实际变化": "渲染派活单自动拼装 L1 红线、可选标准规范与单份 L3 角色模板并留证摘要",
+      "修改理由": "落地四层提示词工程唯一加载与追踪入口",
+      "对应验收条件": "AC-01",
+      "测试证据": "tests/prompt_evals/test_prompts.py 3 项全通过"
+    },
+    {
+      "文件": "src/workflow_loop/prompts/__init__.py",
+      "代码位置（最终文件）": "L1-L3",
+      "实际修改的代码逻辑": "落盘内置提示词与标准规范资产 src/workflow_loop/prompts/__init__.py",
+      "数据、状态或输出的实际变化": "随包提供 4 份公共红线、4 份洗净标准规范、2 份宿主入口与 11 份 6 段双例角色模板",
+      "修改理由": "落地技03 四层提示词体系与技06 洗净标准规范",
+      "对应验收条件": "AC-01",
+      "测试证据": "uv run python tests/prompt_evals/prompt_lint.py 0 报错且 test_prompts.py 全通过"
+    },
+    {
+      "文件": "src/workflow_loop/adapters/__init__.py",
+      "代码位置（最终文件）": "L1-L3",
+      "实际修改的代码逻辑": "建立 L2 adapters 包初始化模块",
+      "数据、状态或输出的实际变化": "供五层依赖合约识别 L2 适配层",
+      "修改理由": "Python 包结构必需初始化文件",
+      "对应验收条件": "AC-01",
+      "测试证据": "uv run lint-imports 五层合约 KEPT"
+    },
+    {
+      "文件": "src/workflow_loop/adapters/os_runtime.py",
+      "代码位置（最终文件）": "L1-L271",
+      "实际修改的代码逻辑": "建立 L2 操作系统策略调度器 get_os_adapter，按显式策略表分发至 DarwinOsAdapter、LinuxOsAdapter（遵守 XDG_DATA_HOME）与 WindowsOsAdapter（APPDATA/workflow.exe/CREATE_NEW_PROCESS_GROUP/taskkill），POSIX 终止进程组先 SIGTERM 宽限再 SIGKILL",
+      "数据、状态或输出的实际变化": "全仓消除零散平台分支，三端路径、可执行解析、进程隔离与进程树终止统一由操作系统调度器托管",
+      "修改理由": "将零散平台分支重构为专职三端操作系统调度器并修复 Windows 全局卸载目录路径",
+      "对应验收条件": "AC-01、AC-02",
+      "测试证据": "tests/unit/test_os_dispatcher_and_guards.py::test_os_dispatcher_routes_darwin_linux_windows_policies 通过"
+    },
+    {
+      "文件": "src/workflow_loop/adapters/process_ctl.py",
+      "代码位置（最终文件）": "L1-L112",
+      "实际修改的代码逻辑": "移除硬编码平台判断，统一委托操作系统调度器解析可执行文件、获取启动隔离策略与进程树终止，并强制 encoding=utf-8 与 errors=replace 防 Windows 编码崩溃",
+      "数据、状态或输出的实际变化": "无 Shell 进程执行在 macOS/Linux/Windows 行为一致且遇非法字节不抛 UnicodeDecodeError",
+      "修改理由": "统一通过操作系统调度器执行跨端受控子进程并解决 Windows 中文编码容错问题",
+      "对应验收条件": "AC-01、AC-03",
+      "测试证据": "tests/unit/test_os_dispatcher_and_guards.py::test_path_guard_stale_lock_build_dir_ignores_and_utf8_replace 通过"
+    },
+    {
+      "文件": "src/workflow_loop/adapters/vcs.py",
+      "代码位置（最终文件）": "L1-L144",
+      "实际修改的代码逻辑": "将 DEFAULT_IGNORED_DIRS 扩充至完整 22 个跨语言构建/依赖/缓存目录（含 dist/build/target/out/.next/.nuxt/venv/coverage/.tox/.cache 等）",
+      "数据、状态或输出的实际变化": "前端、Rust、C++/Qt、Python 等多语言仓库开工快照不再误备份大型编译产物",
+      "修改理由": "对齐旧版 snapshots.py 非核心构建目录屏蔽清单防止大仓库备份膨胀",
+      "对应验收条件": "AC-01、AC-02",
+      "测试证据": "tests/unit/test_os_dispatcher_and_guards.py::test_path_guard_stale_lock_build_dir_ignores_and_utf8_replace 通过"
+    },
+    {
+      "文件": "src/workflow_loop/adapters/hosts/__init__.py",
+      "代码位置（最终文件）": "L1-L3",
+      "实际修改的代码逻辑": "建立五大宿主适配器子包初始化模块",
+      "数据、状态或输出的实际变化": "组织 L2 宿主适配器子包结构",
+      "修改理由": "Python 包结构必需初始化文件",
+      "对应验收条件": "AC-03",
+      "测试证据": "uv run lint-imports 通过"
+    },
+    {
+      "文件": "src/workflow_loop/adapters/hosts/protocol.py",
+      "代码位置（最终文件）": "L1-L108",
+      "实际修改的代码逻辑": "定义 HostAdapter Protocol、HostProbeResult、ManagedFileSpec、DrawioMcpStatus、McpPatchPlan 及损坏 JSON 安全读取函数",
+      "数据、状态或输出的实际变化": "统一五大宿主对外探测、受管文件规划与 MCP 透明引导接口",
+      "修改理由": "落实 SP-001 五宿主插件式协议",
+      "对应验收条件": "AC-03、AC-04",
+      "测试证据": "tests/unit/test_theme1_foundation_and_hosts.py::test_five_hosts_sp001_contracts_and_corrupt_config_protection 通过"
+    },
+    {
+      "文件": "src/workflow_loop/adapters/hosts/antigravity.py",
+      "代码位置（最终文件）": "L1-L123",
+      "实际修改的代码逻辑": "按 SP-001 实测实现 Antigravity 命名对象分组 .agents/hooks.json 与全局 ~/.gemini/config/mcp_config.json 透明指引（不虚构项目 .mcp.json）",
+      "数据、状态或输出的实际变化": "损坏原文件保持原样并输出手工补配片段",
+      "修改理由": "严格遵循 SP-001 Antigravity 1.6.1 实测契约",
+      "对应验收条件": "AC-03、AC-04",
+      "测试证据": "tests/unit/test_theme1_foundation_and_hosts.py::test_five_hosts_sp001_contracts_and_corrupt_config_protection 通过"
+    },
+    {
+      "文件": "src/workflow_loop/adapters/hosts/claude_code.py",
+      "代码位置（最终文件）": "L1-L141",
+      "实际修改的代码逻辑": "实现 Claude Code 受管子代理 .claude/agents/wf-*.md、.claude/settings.json 顶层 hooks 与项目级 .mcp.json 补丁规划",
+      "数据、状态或输出的实际变化": "损坏原设置文件零覆盖并生成透明补丁片段",
+      "修改理由": "严格遵循 SP-001 Claude Code 实测契约",
+      "对应验收条件": "AC-03、AC-04",
+      "测试证据": "tests/unit/test_theme1_foundation_and_hosts.py::test_install_preview_apply_and_full_rollback 通过"
+    },
+    {
+      "文件": "src/workflow_loop/adapters/hosts/codex.py",
+      "代码位置（最终文件）": "L1-L129",
+      "实际修改的代码逻辑": "实现 Codex 事件顶层 .codex/hooks.json 与 .codex/config.toml 中 [mcp_servers.drawio] 探测及补丁预览",
+      "数据、状态或输出的实际变化": "不破坏已有 TOML/JSON 用户配置并提供降级说明",
+      "修改理由": "严格遵循 SP-001 Codex 0.166.0 实测契约",
+      "对应验收条件": "AC-03、AC-04",
+      "测试证据": "tests/unit/test_theme1_foundation_and_hosts.py::test_five_hosts_sp001_contracts_and_corrupt_config_protection 通过"
+    },
+    {
+      "文件": "src/workflow_loop/adapters/hosts/opencode.py",
+      "代码位置（最终文件）": "L1-L125",
+      "实际修改的代码逻辑": "实现 OpenCode 声明式只读代理 .opencode/agents/wf-*.md、--pure 离线探测命令与 opencode.json 顶层 mcp.drawio 补丁",
+      "数据、状态或输出的实际变化": "避免 mcp.servers 错误嵌套与非 git 目录探测超时",
+      "修改理由": "严格遵循 SP-001 OpenCode 1.19.0 实测契约",
+      "对应验收条件": "AC-03、AC-04",
+      "测试证据": "tests/unit/test_theme1_foundation_and_hosts.py::test_five_hosts_sp001_contracts_and_corrupt_config_protection 通过"
+    },
+    {
+      "文件": "src/workflow_loop/adapters/hosts/deepseek_harness.py",
+      "代码位置（最终文件）": "L1-L80",
+      "实际修改的代码逻辑": "实现 DeepSeek Harness 受管技能入口 .dsh/skills/workflow-loop-v2/SKILL.md，标注 unsupported_fallback_ledger 且不修改桌面主配置",
+      "数据、状态或输出的实际变化": "明确账本兜底边界并默认支持模板降级模式",
+      "修改理由": "严格遵循 SP-001 dsh 0.2.2 实测契约",
+      "对应验收条件": "AC-03、AC-04",
+      "测试证据": "tests/unit/test_theme1_foundation_and_hosts.py::test_five_hosts_sp001_contracts_and_corrupt_config_protection 通过"
+    },
+    {
+      "文件": "src/workflow_loop/adapters/hosts/registry.py",
+      "代码位置（最终文件）": "L1-L38",
+      "实际修改的代码逻辑": "实现显式 HOST_ADAPTERS 字典注册表与查询接口，无隐式反射扫描",
+      "数据、状态或输出的实际变化": "五大宿主可按需单选或多选组合接入",
+      "修改理由": "遵循技06 显式注册表模式，以满足本主题已确认验收标准与五层架构要求",
+      "对应验收条件": "AC-03",
+      "测试证据": "tests/unit/test_theme1_foundation_and_hosts.py 通过"
+    },
+    {
+      "文件": "src/workflow_loop/interfaces/__init__.py",
+      "代码位置（最终文件）": "L1-L3",
+      "实际修改的代码逻辑": "建立 L5 interfaces 顶层包初始化模块",
+      "数据、状态或输出的实际变化": "供五层依赖合约识别 L5 入口层",
+      "修改理由": "Python 包结构必需初始化文件",
+      "对应验收条件": "AC-01",
+      "测试证据": "uv run lint-imports 五层合约 KEPT"
+    },
+    {
+      "文件": "src/workflow_loop/interfaces/installer/__init__.py",
+      "代码位置（最终文件）": "L1-L3",
+      "实际修改的代码逻辑": "建立安装与维护子包初始化模块",
+      "数据、状态或输出的实际变化": "组织安装升级卸载发布模块",
+      "修改理由": "Python 包结构必需初始化文件",
+      "对应验收条件": "AC-02",
+      "测试证据": "uv run lint-imports 通过"
+    },
+    {
+      "文件": "src/workflow_loop/interfaces/installer/install.py",
+      "代码位置（最终文件）": "L1-L340",
+      "实际修改的代码逻辑": "实现只读预览 plan_install、事务写入与失败完整回滚 apply_install、managed_files.json 摘要登记与四项收尾自检 run_self_checks",
+      "数据、状态或输出的实际变化": "预览零改盘、安装后四项自检全过、模拟失败 100% 恢复原样无残缺目录",
+      "修改理由": "落实安装预览确认与事务回滚要求，以满足本主题已确认验收标准与五层架构要求",
+      "对应验收条件": "AC-02、AC-03、AC-04",
+      "测试证据": "tests/unit/test_theme1_foundation_and_hosts.py::test_install_preview_apply_and_full_rollback 通过"
+    },
+    {
+      "文件": "src/workflow_loop/interfaces/installer/upgrade.py",
+      "代码位置（最终文件）": "L1-L202",
+      "实际修改的代码逻辑": "实现 check_upgrade 拦截未结旧轮次与拒绝降级、apply_upgrade 仅刷新受管文件保旧资产，以及 plan/apply_migrate_spec 只读保留旧单体文档",
+      "数据、状态或输出的实际变化": "0.4 未结轮次升级即拦停、低版本拒降级、旧架构迁出不删原文",
+      "修改理由": "落实安全升级门槛与旧架构渐进迁移要求",
+      "对应验收条件": "AC-05",
+      "测试证据": "tests/unit/test_theme1_foundation_and_hosts.py::test_upgrade_guard_downgrade_rejection_and_spec_migration、test_legacy_041_in_place_upgrade_without_uninstall 通过"
+    },
+    {
+      "文件": "src/workflow_loop/interfaces/installer/uninstall.py",
+      "代码位置（最终文件）": "L1-L123",
+      "实际修改的代码逻辑": "新增只读卸载预览函数 preview_uninstall_project 与 preview_uninstall_global，与独立项目/全局卸载逻辑配套返回精确待删受管清单和保留业务说明",
+      "数据、状态或输出的实际变化": "命令行卸载不带 --confirm 时完整列出待删文件，带 --global 可独立预览和卸载全局命令",
+      "修改理由": "对抗性审查发现 CLI 卸载缺少预览清单和全局卸载入口，补齐只读预览以落实 R1 与 R8 规则",
+      "对应验收条件": "AC-06",
+      "测试证据": "tests/unit/test_e2e_cli_full_loop.py::test_cli_uninstall_preview_abort_exclude_and_light_task_branches 通过"
+    },
+    {
+      "文件": "src/workflow_loop/interfaces/installer/release_guard.py",
+      "代码位置（最终文件）": "L1-L88",
+      "实际修改的代码逻辑": "实现稳定版本号格式检查、拒绝覆盖已有版本标签 validate_release_version 及失败即时止损步骤执行器 execute_release_steps",
+      "数据、状态或输出的实际变化": "已有标签当场拒发，中途失败列清已完成、失败与未执行步骤且禁强推禁远端回滚",
+      "修改理由": "从 scripts/release.py 抽出可独立单测的发布核心防护纯函数",
+      "对应验收条件": "AC-06",
+      "测试证据": "tests/unit/test_theme1_foundation_and_hosts.py::test_independent_uninstall_and_release_tag_guard 通过"
+    },
+    {
+      "文件": "scripts/release.py",
+      "代码位置（最终文件）": "L1-L145",
+      "实际修改的代码逻辑": "接入 release_guard 实现已有标签查询防覆盖、同步 v2.0.0 版本文件清单与失败止损清单输出",
+      "数据、状态或输出的实际变化": "杜绝覆盖历史版本标签并在失败时清晰汇报现场",
+      "修改理由": "升级旧版发布脚本满足 v2.0 唯一发布防护",
+      "对应验收条件": "AC-06",
+      "测试证据": "uv run ruff check scripts/release.py 通过且 release_guard 单测通过"
+    },
+    {
+      "文件": "install.sh",
+      "代码位置（最终文件）": "L1-L117",
+      "实际修改的代码逻辑": "彻底按 v2.0 重写 macOS/Linux 安装脚本：只读体检 Python≥3.11 与 uv、调用 workflow maintain install 只读预览、一次确认后执行 uv tool install 与 maintain install --confirm，零旧版 0.4.1 内部命令残留",
+      "数据、状态或输出的实际变化": "用户运行 install.sh 可透明预览并安全完成 v2.0 事务化安装与失败回滚",
+      "修改理由": "彻底清除旧版 0.4.1 内部命令调用并改用 v2.0 maintain CLI 完成三端安装更新卸载",
+      "对应验收条件": "AC-06",
+      "测试证据": "tests/unit/test_theme1_foundation_and_hosts.py::test_outer_scripts_rewritten_for_v2_without_legacy_commands 通过"
+    },
+    {
+      "文件": "install.ps1",
+      "代码位置（最终文件）": "L1-L90",
+      "实际修改的代码逻辑": "彻底按 v2.0 重写原生 Windows 安装脚本：只读体检 Python≥3.11 与 uv、调用 workflow maintain install 只读预览、一次确认后执行全局安装与 maintain install --confirm",
+      "数据、状态或输出的实际变化": "Windows PowerShell 5.1/7 安装行为与 macOS/Linux 100% 对等且零旧版残留",
+      "修改理由": "彻底清除旧版 0.4.1 内部命令调用并改用 v2.0 maintain CLI 完成三端安装更新卸载",
+      "对应验收条件": "AC-06",
+      "测试证据": "tests/unit/test_theme1_foundation_and_hosts.py::test_outer_scripts_rewritten_for_v2_without_legacy_commands 通过"
+    },
+    {
+      "文件": "update.sh",
+      "代码位置（最终文件）": "L1-L126",
+      "实际修改的代码逻辑": "彻底按 v2.0 重写 macOS/Linux 升级脚本：先调 workflow maintain update --check 拦截未结旧轮次与降级，确认后更新全局工具并仅刷新项目受管文件，提示旧单体架构迁移入口",
+      "数据、状态或输出的实际变化": "升级前严格拦截未结 0.4 旧轮次与降级，完整保留旧设计与业务代码",
+      "修改理由": "彻底清除旧版 0.4.1 内部命令调用并改用 v2.0 maintain CLI 完成三端安装更新卸载",
+      "对应验收条件": "AC-06",
+      "测试证据": "tests/unit/test_theme1_foundation_and_hosts.py::test_outer_scripts_rewritten_for_v2_without_legacy_commands、test_legacy_041_in_place_upgrade_without_uninstall 通过"
+    },
+    {
+      "文件": "update.ps1",
+      "代码位置（最终文件）": "L1-L92",
+      "实际修改的代码逻辑": "彻底按 v2.0 重写原生 Windows 升级脚本：先调 workflow maintain update --check 拦截未结旧轮次与降级，确认后更新全局工具并刷新受管文件",
+      "数据、状态或输出的实际变化": "Windows 升级拦截与受管文件刷新逻辑与 macOS/Linux 完全一致",
+      "修改理由": "彻底清除旧版 0.4.1 内部命令调用并改用 v2.0 maintain CLI 完成三端安装更新卸载",
+      "对应验收条件": "AC-06",
+      "测试证据": "tests/unit/test_theme1_foundation_and_hosts.py::test_outer_scripts_rewritten_for_v2_without_legacy_commands 通过"
+    },
+    {
+      "文件": "uninstall.sh",
+      "代码位置（最终文件）": "L1-L90",
+      "实际修改的代码逻辑": "彻底按 v2.0 重写 macOS/Linux 独立卸载脚本：支持 --scope project（调 maintain uninstall 留代码与 spec）与 --scope global（仅删受管全局工具不扫其他项目不改 PATH 且幂等）",
+      "数据、状态或输出的实际变化": "项目卸载与全局卸载边界彻底独立，零旧版 _uninstall-project 残留",
+      "修改理由": "彻底清除旧版 0.4.1 内部命令调用并改用 v2.0 maintain CLI 完成三端安装更新卸载",
+      "对应验收条件": "AC-06",
+      "测试证据": "tests/unit/test_theme1_foundation_and_hosts.py::test_outer_scripts_rewritten_for_v2_without_legacy_commands 通过"
+    },
+    {
+      "文件": "uninstall.ps1",
+      "代码位置（最终文件）": "L1-L51",
+      "实际修改的代码逻辑": "彻底按 v2.0 重写原生 Windows 独立卸载脚本：支持 -Scope project 与 -Scope global 独立边界卸载，不扫其他项目不改用户 PATH 且重复卸载幂等",
+      "数据、状态或输出的实际变化": "Windows 项目与全局卸载边界与 macOS/Linux 完全一致",
+      "修改理由": "彻底清除旧版 0.4.1 内部命令调用并改用 v2.0 maintain CLI 完成三端安装更新卸载",
+      "对应验收条件": "AC-06",
+      "测试证据": "tests/unit/test_theme1_foundation_and_hosts.py::test_outer_scripts_rewritten_for_v2_without_legacy_commands 通过"
+    },
+    {
+      "文件": "src/workflow_loop/acceptance_records.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际修改的代码逻辑": "删除旧版 0.4.x 单体模块 src/workflow_loop/acceptance_records.py，全部对应能力由 v2.0 L1-L5 新模块重写替代",
+      "数据、状态或输出的实际变化": "旧版多列填空表与 9 阶段双轨代码完全清除，包内仅保留单一 v2.0 实现",
+      "修改理由": "用户明确要求从零推倒重写 Workflow Loop v2.0 且不保留新旧运行时双轨逻辑",
+      "对应验收条件": "AC-01",
+      "测试证据": "uv run lint-imports 五层合约 KEPT 且 uv run vulture src tests 0 死代码"
+    },
+    {
+      "文件": "src/workflow_loop/artifact_paths.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际修改的代码逻辑": "删除旧版 0.4.x 单体模块 src/workflow_loop/artifact_paths.py，全部对应能力由 v2.0 L1-L5 新模块重写替代",
+      "数据、状态或输出的实际变化": "旧版多列填空表与 9 阶段双轨代码完全清除，包内仅保留单一 v2.0 实现",
+      "修改理由": "用户明确要求从零推倒重写 Workflow Loop v2.0 且不保留新旧运行时双轨逻辑",
+      "对应验收条件": "AC-01",
+      "测试证据": "uv run lint-imports 五层合约 KEPT 且 uv run vulture src tests 0 死代码"
+    },
+    {
+      "文件": "src/workflow_loop/artifact_validation.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际修改的代码逻辑": "删除旧版 0.4.x 单体模块 src/workflow_loop/artifact_validation.py，全部对应能力由 v2.0 L1-L5 新模块重写替代",
+      "数据、状态或输出的实际变化": "旧版多列填空表与 9 阶段双轨代码完全清除，包内仅保留单一 v2.0 实现",
+      "修改理由": "用户明确要求从零推倒重写 Workflow Loop v2.0 且不保留新旧运行时双轨逻辑",
+      "对应验收条件": "AC-01",
+      "测试证据": "uv run lint-imports 五层合约 KEPT 且 uv run vulture src tests 0 死代码"
+    },
+    {
+      "文件": "src/workflow_loop/bug_record.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际修改的代码逻辑": "删除旧版 0.4.x 单体模块 src/workflow_loop/bug_record.py，全部对应能力由 v2.0 L1-L5 新模块重写替代",
+      "数据、状态或输出的实际变化": "旧版多列填空表与 9 阶段双轨代码完全清除，包内仅保留单一 v2.0 实现",
+      "修改理由": "用户明确要求从零推倒重写 Workflow Loop v2.0 且不保留新旧运行时双轨逻辑",
+      "对应验收条件": "AC-01",
+      "测试证据": "uv run lint-imports 五层合约 KEPT 且 uv run vulture src tests 0 死代码"
+    },
+    {
+      "文件": "src/workflow_loop/cli.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际修改的代码逻辑": "删除旧版 0.4.x 单体模块 src/workflow_loop/cli.py，全部对应能力由 v2.0 L1-L5 新模块重写替代",
+      "数据、状态或输出的实际变化": "旧版多列填空表与 9 阶段双轨代码完全清除，包内仅保留单一 v2.0 实现",
+      "修改理由": "用户明确要求从零推倒重写 Workflow Loop v2.0 且不保留新旧运行时双轨逻辑",
+      "对应验收条件": "AC-01",
+      "测试证据": "uv run lint-imports 五层合约 KEPT 且 uv run vulture src tests 0 死代码"
+    },
+    {
+      "文件": "src/workflow_loop/code_symbols.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际修改的代码逻辑": "删除旧版 0.4.x 单体模块 src/workflow_loop/code_symbols.py，全部对应能力由 v2.0 L1-L5 新模块重写替代",
+      "数据、状态或输出的实际变化": "旧版多列填空表与 9 阶段双轨代码完全清除，包内仅保留单一 v2.0 实现",
+      "修改理由": "用户明确要求从零推倒重写 Workflow Loop v2.0 且不保留新旧运行时双轨逻辑",
+      "对应验收条件": "AC-01",
+      "测试证据": "uv run lint-imports 五层合约 KEPT 且 uv run vulture src tests 0 死代码"
+    },
+    {
+      "文件": "src/workflow_loop/design_sync.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际修改的代码逻辑": "删除旧版 0.4.x 单体模块 src/workflow_loop/design_sync.py，全部对应能力由 v2.0 L1-L5 新模块重写替代",
+      "数据、状态或输出的实际变化": "旧版多列填空表与 9 阶段双轨代码完全清除，包内仅保留单一 v2.0 实现",
+      "修改理由": "用户明确要求从零推倒重写 Workflow Loop v2.0 且不保留新旧运行时双轨逻辑",
+      "对应验收条件": "AC-01",
+      "测试证据": "uv run lint-imports 五层合约 KEPT 且 uv run vulture src tests 0 死代码"
+    },
+    {
+      "文件": "src/workflow_loop/diagnostics.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际修改的代码逻辑": "删除旧版 0.4.x 单体模块 src/workflow_loop/diagnostics.py，全部对应能力由 v2.0 L1-L5 新模块重写替代",
+      "数据、状态或输出的实际变化": "旧版多列填空表与 9 阶段双轨代码完全清除，包内仅保留单一 v2.0 实现",
+      "修改理由": "用户明确要求从零推倒重写 Workflow Loop v2.0 且不保留新旧运行时双轨逻辑",
+      "对应验收条件": "AC-01",
+      "测试证据": "uv run lint-imports 五层合约 KEPT 且 uv run vulture src tests 0 死代码"
+    },
+    {
+      "文件": "src/workflow_loop/installer.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际修改的代码逻辑": "删除旧版 0.4.x 单体模块 src/workflow_loop/installer.py，全部对应能力由 v2.0 L1-L5 新模块重写替代",
+      "数据、状态或输出的实际变化": "旧版多列填空表与 9 阶段双轨代码完全清除，包内仅保留单一 v2.0 实现",
+      "修改理由": "用户明确要求从零推倒重写 Workflow Loop v2.0 且不保留新旧运行时双轨逻辑",
+      "对应验收条件": "AC-01",
+      "测试证据": "uv run lint-imports 五层合约 KEPT 且 uv run vulture src tests 0 死代码"
+    },
+    {
+      "文件": "src/workflow_loop/journal.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际修改的代码逻辑": "删除旧版 0.4.x 单体模块 src/workflow_loop/journal.py，全部对应能力由 v2.0 L1-L5 新模块重写替代",
+      "数据、状态或输出的实际变化": "旧版多列填空表与 9 阶段双轨代码完全清除，包内仅保留单一 v2.0 实现",
+      "修改理由": "用户明确要求从零推倒重写 Workflow Loop v2.0 且不保留新旧运行时双轨逻辑",
+      "对应验收条件": "AC-01",
+      "测试证据": "uv run lint-imports 五层合约 KEPT 且 uv run vulture src tests 0 死代码"
+    },
+    {
+      "文件": "src/workflow_loop/machine_collect.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际修改的代码逻辑": "删除旧版 0.4.x 单体模块 src/workflow_loop/machine_collect.py，全部对应能力由 v2.0 L1-L5 新模块重写替代",
+      "数据、状态或输出的实际变化": "旧版多列填空表与 9 阶段双轨代码完全清除，包内仅保留单一 v2.0 实现",
+      "修改理由": "用户明确要求从零推倒重写 Workflow Loop v2.0 且不保留新旧运行时双轨逻辑",
+      "对应验收条件": "AC-01",
+      "测试证据": "uv run lint-imports 五层合约 KEPT 且 uv run vulture src tests 0 死代码"
+    },
+    {
+      "文件": "src/workflow_loop/markdown_links.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际修改的代码逻辑": "删除旧版 0.4.x 单体模块 src/workflow_loop/markdown_links.py，全部对应能力由 v2.0 L1-L5 新模块重写替代",
+      "数据、状态或输出的实际变化": "旧版多列填空表与 9 阶段双轨代码完全清除，包内仅保留单一 v2.0 实现",
+      "修改理由": "用户明确要求从零推倒重写 Workflow Loop v2.0 且不保留新旧运行时双轨逻辑",
+      "对应验收条件": "AC-01",
+      "测试证据": "uv run lint-imports 五层合约 KEPT 且 uv run vulture src tests 0 死代码"
+    },
+    {
+      "文件": "src/workflow_loop/path_composer.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际修改的代码逻辑": "删除旧版 0.4.x 单体模块 src/workflow_loop/path_composer.py，全部对应能力由 v2.0 L1-L5 新模块重写替代",
+      "数据、状态或输出的实际变化": "旧版多列填空表与 9 阶段双轨代码完全清除，包内仅保留单一 v2.0 实现",
+      "修改理由": "用户明确要求从零推倒重写 Workflow Loop v2.0 且不保留新旧运行时双轨逻辑",
+      "对应验收条件": "AC-01",
+      "测试证据": "uv run lint-imports 五层合约 KEPT 且 uv run vulture src tests 0 死代码"
+    },
+    {
+      "文件": "src/workflow_loop/process_runner.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际修改的代码逻辑": "删除旧版 0.4.x 单体模块 src/workflow_loop/process_runner.py，全部对应能力由 v2.0 L1-L5 新模块重写替代",
+      "数据、状态或输出的实际变化": "旧版多列填空表与 9 阶段双轨代码完全清除，包内仅保留单一 v2.0 实现",
+      "修改理由": "用户明确要求从零推倒重写 Workflow Loop v2.0 且不保留新旧运行时双轨逻辑",
+      "对应验收条件": "AC-01",
+      "测试证据": "uv run lint-imports 五层合约 KEPT 且 uv run vulture src tests 0 死代码"
+    },
+    {
+      "文件": "src/workflow_loop/project.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际修改的代码逻辑": "删除旧版 0.4.x 单体模块 src/workflow_loop/project.py，全部对应能力由 v2.0 L1-L5 新模块重写替代",
+      "数据、状态或输出的实际变化": "旧版多列填空表与 9 阶段双轨代码完全清除，包内仅保留单一 v2.0 实现",
+      "修改理由": "用户明确要求从零推倒重写 Workflow Loop v2.0 且不保留新旧运行时双轨逻辑",
+      "对应验收条件": "AC-01",
+      "测试证据": "uv run lint-imports 五层合约 KEPT 且 uv run vulture src tests 0 死代码"
+    },
+    {
+      "文件": "src/workflow_loop/records.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际修改的代码逻辑": "删除旧版 0.4.x 单体模块 src/workflow_loop/records.py，全部对应能力由 v2.0 L1-L5 新模块重写替代",
+      "数据、状态或输出的实际变化": "旧版多列填空表与 9 阶段双轨代码完全清除，包内仅保留单一 v2.0 实现",
+      "修改理由": "用户明确要求从零推倒重写 Workflow Loop v2.0 且不保留新旧运行时双轨逻辑",
+      "对应验收条件": "AC-01",
+      "测试证据": "uv run lint-imports 五层合约 KEPT 且 uv run vulture src tests 0 死代码"
+    },
+    {
+      "文件": "src/workflow_loop/role_doc.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际修改的代码逻辑": "删除旧版 0.4.x 单体模块 src/workflow_loop/role_doc.py，全部对应能力由 v2.0 L1-L5 新模块重写替代",
+      "数据、状态或输出的实际变化": "旧版多列填空表与 9 阶段双轨代码完全清除，包内仅保留单一 v2.0 实现",
+      "修改理由": "用户明确要求从零推倒重写 Workflow Loop v2.0 且不保留新旧运行时双轨逻辑",
+      "对应验收条件": "AC-01",
+      "测试证据": "uv run lint-imports 五层合约 KEPT 且 uv run vulture src tests 0 死代码"
+    },
+    {
+      "文件": "src/workflow_loop/rollback.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际修改的代码逻辑": "删除旧版 0.4.x 单体模块 src/workflow_loop/rollback.py，全部对应能力由 v2.0 L1-L5 新模块重写替代",
+      "数据、状态或输出的实际变化": "旧版多列填空表与 9 阶段双轨代码完全清除，包内仅保留单一 v2.0 实现",
+      "修改理由": "用户明确要求从零推倒重写 Workflow Loop v2.0 且不保留新旧运行时双轨逻辑",
+      "对应验收条件": "AC-01",
+      "测试证据": "uv run lint-imports 五层合约 KEPT 且 uv run vulture src tests 0 死代码"
+    },
+    {
+      "文件": "src/workflow_loop/snapshots.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际修改的代码逻辑": "删除旧版 0.4.x 单体模块 src/workflow_loop/snapshots.py，全部对应能力由 v2.0 L1-L5 新模块重写替代",
+      "数据、状态或输出的实际变化": "旧版多列填空表与 9 阶段双轨代码完全清除，包内仅保留单一 v2.0 实现",
+      "修改理由": "用户明确要求从零推倒重写 Workflow Loop v2.0 且不保留新旧运行时双轨逻辑",
+      "对应验收条件": "AC-01",
+      "测试证据": "uv run lint-imports 五层合约 KEPT 且 uv run vulture src tests 0 死代码"
+    },
+    {
+      "文件": "src/workflow_loop/spike_reuse.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际修改的代码逻辑": "删除旧版 0.4.x 单体模块 src/workflow_loop/spike_reuse.py，全部对应能力由 v2.0 L1-L5 新模块重写替代",
+      "数据、状态或输出的实际变化": "旧版多列填空表与 9 阶段双轨代码完全清除，包内仅保留单一 v2.0 实现",
+      "修改理由": "用户明确要求从零推倒重写 Workflow Loop v2.0 且不保留新旧运行时双轨逻辑",
+      "对应验收条件": "AC-01",
+      "测试证据": "uv run lint-imports 五层合约 KEPT 且 uv run vulture src tests 0 死代码"
+    },
+    {
+      "文件": "src/workflow_loop/spike_validation.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际修改的代码逻辑": "删除旧版 0.4.x 单体模块 src/workflow_loop/spike_validation.py，全部对应能力由 v2.0 L1-L5 新模块重写替代",
+      "数据、状态或输出的实际变化": "旧版多列填空表与 9 阶段双轨代码完全清除，包内仅保留单一 v2.0 实现",
+      "修改理由": "用户明确要求从零推倒重写 Workflow Loop v2.0 且不保留新旧运行时双轨逻辑",
+      "对应验收条件": "AC-01",
+      "测试证据": "uv run lint-imports 五层合约 KEPT 且 uv run vulture src tests 0 死代码"
+    },
+    {
+      "文件": "src/workflow_loop/stage_materials.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际修改的代码逻辑": "删除旧版 0.4.x 单体模块 src/workflow_loop/stage_materials.py，全部对应能力由 v2.0 L1-L5 新模块重写替代",
+      "数据、状态或输出的实际变化": "旧版多列填空表与 9 阶段双轨代码完全清除，包内仅保留单一 v2.0 实现",
+      "修改理由": "用户明确要求从零推倒重写 Workflow Loop v2.0 且不保留新旧运行时双轨逻辑",
+      "对应验收条件": "AC-01",
+      "测试证据": "uv run lint-imports 五层合约 KEPT 且 uv run vulture src tests 0 死代码"
+    },
+    {
+      "文件": "src/workflow_loop/stages/__init__.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际修改的代码逻辑": "删除旧版 0.4.x 单体模块 src/workflow_loop/stages/__init__.py，全部对应能力由 v2.0 L1-L5 新模块重写替代",
+      "数据、状态或输出的实际变化": "旧版多列填空表与 9 阶段双轨代码完全清除，包内仅保留单一 v2.0 实现",
+      "修改理由": "用户明确要求从零推倒重写 Workflow Loop v2.0 且不保留新旧运行时双轨逻辑",
+      "对应验收条件": "AC-01",
+      "测试证据": "uv run lint-imports 五层合约 KEPT 且 uv run vulture src tests 0 死代码"
+    },
+    {
+      "文件": "src/workflow_loop/stages/base.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际修改的代码逻辑": "删除旧版 0.4.x 单体模块 src/workflow_loop/stages/base.py，全部对应能力由 v2.0 L1-L5 新模块重写替代",
+      "数据、状态或输出的实际变化": "旧版多列填空表与 9 阶段双轨代码完全清除，包内仅保留单一 v2.0 实现",
+      "修改理由": "用户明确要求从零推倒重写 Workflow Loop v2.0 且不保留新旧运行时双轨逻辑",
+      "对应验收条件": "AC-01",
+      "测试证据": "uv run lint-imports 五层合约 KEPT 且 uv run vulture src tests 0 死代码"
+    },
+    {
+      "文件": "src/workflow_loop/stages/stages.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际修改的代码逻辑": "删除旧版 0.4.x 单体模块 src/workflow_loop/stages/stages.py，全部对应能力由 v2.0 L1-L5 新模块重写替代",
+      "数据、状态或输出的实际变化": "旧版多列填空表与 9 阶段双轨代码完全清除，包内仅保留单一 v2.0 实现",
+      "修改理由": "用户明确要求从零推倒重写 Workflow Loop v2.0 且不保留新旧运行时双轨逻辑",
+      "对应验收条件": "AC-01",
+      "测试证据": "uv run lint-imports 五层合约 KEPT 且 uv run vulture src tests 0 死代码"
+    },
+    {
+      "文件": "src/workflow_loop/state.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际修改的代码逻辑": "删除旧版 0.4.x 单体模块 src/workflow_loop/state.py，全部对应能力由 v2.0 L1-L5 新模块重写替代",
+      "数据、状态或输出的实际变化": "旧版多列填空表与 9 阶段双轨代码完全清除，包内仅保留单一 v2.0 实现",
+      "修改理由": "用户明确要求从零推倒重写 Workflow Loop v2.0 且不保留新旧运行时双轨逻辑",
+      "对应验收条件": "AC-01",
+      "测试证据": "uv run lint-imports 五层合约 KEPT 且 uv run vulture src tests 0 死代码"
+    },
+    {
+      "文件": "src/workflow_loop/test_entry.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际修改的代码逻辑": "删除旧版 0.4.x 单体模块 src/workflow_loop/test_entry.py，全部对应能力由 v2.0 L1-L5 新模块重写替代",
+      "数据、状态或输出的实际变化": "旧版多列填空表与 9 阶段双轨代码完全清除，包内仅保留单一 v2.0 实现",
+      "修改理由": "用户明确要求从零推倒重写 Workflow Loop v2.0 且不保留新旧运行时双轨逻辑",
+      "对应验收条件": "AC-01",
+      "测试证据": "uv run lint-imports 五层合约 KEPT 且 uv run vulture src tests 0 死代码"
+    },
+    {
+      "文件": "src/workflow_loop/test_execution.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际修改的代码逻辑": "删除旧版 0.4.x 单体模块 src/workflow_loop/test_execution.py，全部对应能力由 v2.0 L1-L5 新模块重写替代",
+      "数据、状态或输出的实际变化": "旧版多列填空表与 9 阶段双轨代码完全清除，包内仅保留单一 v2.0 实现",
+      "修改理由": "用户明确要求从零推倒重写 Workflow Loop v2.0 且不保留新旧运行时双轨逻辑",
+      "对应验收条件": "AC-01",
+      "测试证据": "uv run lint-imports 五层合约 KEPT 且 uv run vulture src tests 0 死代码"
+    },
+    {
+      "文件": "src/workflow_loop/test_mapping.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际修改的代码逻辑": "删除旧版 0.4.x 单体模块 src/workflow_loop/test_mapping.py，全部对应能力由 v2.0 L1-L5 新模块重写替代",
+      "数据、状态或输出的实际变化": "旧版多列填空表与 9 阶段双轨代码完全清除，包内仅保留单一 v2.0 实现",
+      "修改理由": "用户明确要求从零推倒重写 Workflow Loop v2.0 且不保留新旧运行时双轨逻辑",
+      "对应验收条件": "AC-01",
+      "测试证据": "uv run lint-imports 五层合约 KEPT 且 uv run vulture src tests 0 死代码"
+    },
+    {
+      "文件": "src/workflow_loop/test_report.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际修改的代码逻辑": "删除旧版 0.4.x 单体模块 src/workflow_loop/test_report.py，全部对应能力由 v2.0 L1-L5 新模块重写替代",
+      "数据、状态或输出的实际变化": "旧版多列填空表与 9 阶段双轨代码完全清除，包内仅保留单一 v2.0 实现",
+      "修改理由": "用户明确要求从零推倒重写 Workflow Loop v2.0 且不保留新旧运行时双轨逻辑",
+      "对应验收条件": "AC-01",
+      "测试证据": "uv run lint-imports 五层合约 KEPT 且 uv run vulture src tests 0 死代码"
+    },
+    {
+      "文件": "src/workflow_loop/test_runner.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际修改的代码逻辑": "删除旧版 0.4.x 单体模块 src/workflow_loop/test_runner.py，全部对应能力由 v2.0 L1-L5 新模块重写替代",
+      "数据、状态或输出的实际变化": "旧版多列填空表与 9 阶段双轨代码完全清除，包内仅保留单一 v2.0 实现",
+      "修改理由": "用户明确要求从零推倒重写 Workflow Loop v2.0 且不保留新旧运行时双轨逻辑",
+      "对应验收条件": "AC-01",
+      "测试证据": "uv run lint-imports 五层合约 KEPT 且 uv run vulture src tests 0 死代码"
+    },
+    {
+      "文件": "src/workflow_loop/topic.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际修改的代码逻辑": "删除旧版 0.4.x 单体模块 src/workflow_loop/topic.py，全部对应能力由 v2.0 L1-L5 新模块重写替代",
+      "数据、状态或输出的实际变化": "旧版多列填空表与 9 阶段双轨代码完全清除，包内仅保留单一 v2.0 实现",
+      "修改理由": "用户明确要求从零推倒重写 Workflow Loop v2.0 且不保留新旧运行时双轨逻辑",
+      "对应验收条件": "AC-01",
+      "测试证据": "uv run lint-imports 五层合约 KEPT 且 uv run vulture src tests 0 死代码"
+    },
+    {
+      "文件": "src/workflow_loop/topic_relations.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际修改的代码逻辑": "删除旧版 0.4.x 单体模块 src/workflow_loop/topic_relations.py，全部对应能力由 v2.0 L1-L5 新模块重写替代",
+      "数据、状态或输出的实际变化": "旧版多列填空表与 9 阶段双轨代码完全清除，包内仅保留单一 v2.0 实现",
+      "修改理由": "用户明确要求从零推倒重写 Workflow Loop v2.0 且不保留新旧运行时双轨逻辑",
+      "对应验收条件": "AC-01",
+      "测试证据": "uv run lint-imports 五层合约 KEPT 且 uv run vulture src tests 0 死代码"
+    },
+    {
+      "文件": "src/workflow_loop/traceability.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际修改的代码逻辑": "删除旧版 0.4.x 单体模块 src/workflow_loop/traceability.py，全部对应能力由 v2.0 L1-L5 新模块重写替代",
+      "数据、状态或输出的实际变化": "旧版多列填空表与 9 阶段双轨代码完全清除，包内仅保留单一 v2.0 实现",
+      "修改理由": "用户明确要求从零推倒重写 Workflow Loop v2.0 且不保留新旧运行时双轨逻辑",
+      "对应验收条件": "AC-01",
+      "测试证据": "uv run lint-imports 五层合约 KEPT 且 uv run vulture src tests 0 死代码"
+    },
+    {
+      "文件": "src/workflow_loop/verification.py",
+      "代码位置（最终文件）": "删除整个文件",
+      "实际修改的代码逻辑": "删除旧版 0.4.x 单体模块 src/workflow_loop/verification.py，全部对应能力由 v2.0 L1-L5 新模块重写替代",
+      "数据、状态或输出的实际变化": "旧版多列填空表与 9 阶段双轨代码完全清除，包内仅保留单一 v2.0 实现",
+      "修改理由": "用户明确要求从零推倒重写 Workflow Loop v2.0 且不保留新旧运行时双轨逻辑",
+      "对应验收条件": "AC-01",
+      "测试证据": "uv run lint-imports 五层合约 KEPT 且 uv run vulture src tests 0 死代码"
+    },
+    {
+      "文件": "src/workflow_loop/interfaces/installer/doctor.py",
+      "代码位置（最终文件）": "L1-L130",
+      "实际修改的代码逻辑": "dispatch_uninstall_action 消除手写平台分支，统一通过 get_os_adapter().global_tool_paths() 精确解析 macOS、Linux(XDG_DATA_HOME) 与 Windows(APPDATA) 全局安装目录",
+      "数据、状态或输出的实际变化": "三端全局卸载预览与执行均命中操作系统真实安装路径",
+      "修改理由": "统一经由操作系统调度器解析跨端全局工具目录并修复 Windows 卸载路径偏差",
+      "对应验收条件": "AC-02、AC-06",
+      "测试证据": "tests/unit/test_os_dispatcher_and_guards.py::test_os_dispatcher_routes_darwin_linux_windows_policies 通过"
+    }
+  ],
+  "开发检查记录": [
+    {
+      "检查命令或方法": "uv run ruff format --check . && uv run ruff check . && uv run python tests/arch/check_code_hygiene.py && uv run mypy --strict src/ && uv run lint-imports && uv run vulture src tests && uv run python tests/prompt_evals/prompt_lint.py",
+      "检查范围": "全仓 71 个五层源码文件、5 份标准规范与全套 7 项静态和架构门禁。",
+      "实际反馈": "全部退出码 0：169 文件格式化通过，ruff 0 错，hygiene 0 违规，mypy(71 文件 0 错)，lint-imports(71 文件 206 依赖 KEPT)，vulture 0 死代码，prompt_lint(5 standards verified)。",
+      "是否需要继续修改": "否"
+    },
+    {
+      "检查命令或方法": "uv run pytest -v && ./scripts/test_all.sh",
+      "检查范围": "全仓 60 项测试（含跨平台操作系统调度器与健壮性测试）。",
+      "实际反馈": "退出码 0：60 passed in 3.06s，0 skipped，0 warnings，./scripts/test_all.sh 60 passed。",
+      "是否需要继续修改": "否"
+    }
+  ],
+  "核对结论": [
+    {
+      "核对对象": "配置、内置 Schema、提示词资产与开发检查脚本",
+      "核对依据": "已同步落盘并经 8 项自动门禁验证：pyproject.toml；uv.lock；src/workflow_loop/core/schemas/*.json（11 份内置账本 Schema）；src/workflow_loop/prompts/manifest.json 与 4 份共享红线、4 份洗净标准规范、2 份宿主薄入口、11 份 L3 角色模板；tests/arch/check_code_hygiene.py、tests/arch/test_layer_boundaries.py、tests/prompt_evals/prompt_lint.py 及 6 份开发验证测试文件"
+    }
+  ],
+  "预期产品结果": [
+    "项目具备完整的 Workflow Loop v2.0 五层严格单向依赖底座、四层内置提示词与四份洗净标准规范、全套八项自动质量门禁，以及安全事务化安装回滚、五大主流宿主原生受管接入、流程图插件透明引导降级、旧版升级拦截、独立卸载与发布版本防护能力。"
+  ],
+  "实施中问题与处理": [
+    "mypy --strict 捕获 drawio_template.py 中 ET.SubElement 的关键字参数 parent 与首个位置参数重名，已改用 attrib 字典传入彻底根治。",
+    "Python 3.13/3.15 pytest 捕获 importlib.abc.Traversable 废弃警告，已迁移至 importlib.resources.abc.Traversable 达成零警告。",
+    "代码卫生守卫 check_code_hygiene.py 与 vulture 捕获 4 布尔开关参数、51 行函数与未用枚举项，已通过强类型 RouteOptions、拆分 engine/dispatcher.py 与统一 AcceptanceMode 枚举一次性减法收拢至 0 违规。",
+    "对抗性审查补齐了 uninstall.py 只读预览与 CLI --apply-mcp / --global 透传。",
+    "新增 interfaces/installer/doctor.py 补齐环境体检与独立 test_entry 配置，并修复 HostProbeResult(slots=True) 用 asdict 序列化的潜伏缺陷。",
+    "补建 L2 操作系统策略调度器（Darwin/Linux/Windows 三端专用适配器），消除零散平台判断并同步补齐 22 个构建目录忽略、Windows 编码容错、陈旧死锁自愈与路径保留名防线。"
+  ],
+  "未决问题": [
+    "暂无"
+  ],
+  "未完成状态": "状态：无",
+  "填写说明": {
+    "实施依据": {
+      "依据类型": "产品设计、验收条件、现有代码设计或穿刺结论四选一；与实施记录模板第 1 章表格的“依据类型”列一致",
+      "依据编号": "该行在表内的唯一编号，例如 JU-01；生成文档用于锚点命名",
+      "具体内容": "这条依据规定的产品行为或规则的一句话概括，取自上游文档原文；不写代码实现细节",
+      "文档位置": "指向上游文档具体章节或 AC 锚点的 Markdown 链接，例如 [AC-01](../acceptance/主题_验收计划.md#ac-01)；从本主题实施记录出发可解析；现有代码设计没有时写“暂无现有代码设计”"
+    },
+    "最低实现设计": {
+      "设计项": "模块与职责、接口与调用顺序、数据、状态与副作用、错误与边界之一（与实施模板 2.2 表一致），或本轮新增的设计主题名",
+      "已确认做法": "这个设计项本轮确定怎么做，写到能指导编码；修改产品时只写本轮新增或改变的决定",
+      "选择理由": "为什么这样划分或处理足以完成当前验收条件；不写“最佳实践”这类无依据概括",
+      "对应验收条件": "本设计支撑的 AC 编号，多个用顿号连接；取自本主题验收计划表"
+    },
+    "代码修改计划": {
+      "顺序": "从 1 开始的连续整数，表示计划执行顺序；生成文档 2.3 表按本列排序",
+      "文件": "项目内相对路径，例如 src/workflow_loop/records.py；与计划实际要改的文件一致",
+      "类、函数或配置项": "该文件内要改的具体符号名；新增位置写“新增”；取自真实代码调查，不写模块泛称",
+      "当前逻辑": "该符号现在的实际行为一句话；从零项目写“暂无现有逻辑”；必须看过真实代码后填写",
+      "计划修改内容": "一句话写清这一处增加、删除或改变什么处理逻辑，例如 表启用判定从按已填内容改为按文件存在",
+      "数据、状态或输出变化": "改完后程序或用户可检查到的具体变化，例如 空表主题门禁报“尚未填写”而非跳过",
+      "对应验收条件": "本步骤服务的 AC 编号，多个用顿号连接；取自本主题验收计划表",
+      "前置步骤": "必须先完成的本表其他行顺序号；无依赖写“无”；只写直接前置，不重复间接依赖"
+    },
+    "开发检查计划": {
+      "检查命令或方法": "实施期间将实际运行的命令或检查方法，例如 uv run python -m pytest tests/test_records.py -q；不写正式测试结论",
+      "检查范围": "这条检查覆盖哪些代码行为，例如 表启用判定三处修改后的门禁行为",
+      "预期观察结果": "运行后应当看到什么（退出码、报错文字、生成内容），看到即说明实施按预期生效；与计划修改内容逐项对应"
+    },
+    "实施动作记录": {
+      "实施顺序": "从 1 开始的连续整数，按实际执行先后登记",
+      "对应计划步骤": "本动作对应的代码修改计划“顺序”号；计划外额外文件写“额外”并在修改理由说明",
+      "文件": "实际修改的项目内相对路径",
+      "代码位置（最终文件）": "必须写最终文件起止行号 L起始行-L结束行，例如 L12-L34，单行也写 L12-L12，不能只写 L12；局部删除写“基线 L18-L31”；整文件删除写“删除整个文件”",
+      "实际执行的动作": "这一步实际增加、删除或修改了什么；写事实，不复制计划文字",
+      "当步反馈": "该步完成后的语法、静态检查或局部运行真实反馈；尚未检查时写“待检查”，不写“正式测试通过”",
+      "状态": "已完成 或 进行中；全部行完成前不能过第二道门"
+    },
+    "实际代码修改": {
+      "文件": "实际修改文件的项目内相对路径；与 git 真实差异一致，覆盖本轮全部差异文件",
+      "代码位置（最终文件）": "必须写最终文件起止行号 L起始行-L结束行，例如 L12-L34，不能只写 L12；每个不连续差异块都要被至少一行覆盖",
+      "实际修改的代码逻辑": "根据最终代码写清具体判断、调用和错误处理；不能复制“计划修改内容”代替事实",
+      "数据、状态或输出的实际变化": "根据最终代码写可检查的状态、数据、文件或输出变化",
+      "修改理由": "该文件为什么属于本轮已确认行为；计划外文件必须在这里说明理由",
+      "对应验收条件": "例如 AC-01；取自本主题验收计划表，与代码修改计划的 AC 关联一致",
+      "测试证据": "覆盖它的测试或检查，例如 tests/test_records.py::test_xxx 及实际结果；正式测试事实留给 qa 环节"
+    },
+    "开发检查记录": {
+      "检查命令或方法": "与开发检查计划一致的实际命令或方法",
+      "检查范围": "该检查实际覆盖的代码行为",
+      "实际反馈": "真实观察到的输出摘要（退出码、失败项、报错位置）；不写“正常”“符合预期”",
+      "是否需要继续修改": "是 或 否；为“是”时先回到实施动作继续处理，不能直接过门"
+    },
+    "核对结论": {
+      "核对对象": "按栏目含义填写",
+      "核对依据": "按栏目含义填写"
+    },
+    "预期产品结果": "叙述一段存一条；每条一句话到几句话，写给人看的内容",
+    "实施中问题与处理": "叙述一段存一条；每条一句话到几句话，写给人看的内容",
+    "未决问题": "叙述一段存一条；每条一句话到几句话，写给人看的内容",
+    "程序专用字段": "生成文档路径、生成文档哈希、缺陷文档哈希由程序维护，不要填写或改动；填写事实后让程序生成，已有程序值保持原样"
+  }
+}

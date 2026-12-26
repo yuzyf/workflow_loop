@@ -1,0 +1,12 @@
+{
+  "fields": {
+    "生成文档哈希": "00c318d76a480f9489cf8b1d000353d2cf9b49a330d8e0a17a8fefe1c8acdda0",
+    "生成文档路径": "spec/产品总说明.md",
+    "缺陷文档哈希": {}
+  },
+  "documents": {
+    "spec/产品总说明.md": {
+      "body_hash": "00c318d76a480f9489cf8b1d000353d2cf9b49a330d8e0a17a8fefe1c8acdda0"
+    }
+  }
+}

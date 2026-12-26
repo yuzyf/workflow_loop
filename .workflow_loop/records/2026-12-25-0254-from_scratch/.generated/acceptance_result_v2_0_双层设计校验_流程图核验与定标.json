@@ -1,0 +1,12 @@
+{
+  "fields": {
+    "生成文档哈希": "0df9a490ae2bd56d6b0125dfc92d34a41d9f6c111b86ebcaea0bf7178e7e613d",
+    "生成文档路径": "acceptance/v2_0_双层设计校验_流程图核验与定标_验收结果.md",
+    "缺陷文档哈希": {}
+  },
+  "documents": {
+    "acceptance/v2_0_双层设计校验_流程图核验与定标_验收结果.md": {
+      "body_hash": "b981c05440128efef44dead826b6aaa90af9420e34141983c01fb6c0576cd04f"
+    }
+  }
+}

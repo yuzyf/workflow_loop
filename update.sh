@@ -1,214 +1,126 @@
 #!/usr/bin/env bash
-# Workflow Loop update entry for macOS and Linux.
+# Workflow Loop v2.0 upgrader for macOS and Linux.
 set -euo pipefail
 
 PRODUCT_NAME="workflow-loop"
-SCRIPT_VERSION="0.4.1"
-UV_VERSION="0.11.33"
-UV_BASE_URL="https://github.com/astral-sh/uv/releases/download/${UV_VERSION}"
-SHA_DARWIN_ARM64="d75e3d2bfc203d17388edaabd3aa37958edbcbfc36219e3ee0d31bb080b4baa2"
-SHA_DARWIN_X64="f1b919f740bd6be1d014ff58c4271b0779a32198adfb19ad9c5d1c4d9b2b4301"
-SHA_LINUX_X64="aa9fca823c03289fb6e3460b3dc864f3ea895cafaf9b99247701a67b17d1b018"
-SHA_LINUX_ARM64="9ed88a9a42de3102f9704d021ab186fdf8a69a7ad9a1d3f3486ac6b1e55d6141"
-PYPI_JSON_URL="${WORKFLOW_LOOP_PYPI_JSON_URL:-https://pypi.org/pypi/workflow-loop/json}"
-GITHUB_API_URL="${WORKFLOW_LOOP_GITHUB_API_URL:-https://api.github.com/repos/yuzyf/workflow_loop}"
-
+SCRIPT_VERSION="2.0.0"
 PROJECT_ROOT="$(pwd)"
-REQUESTED_VERSION=""
-EXPECTED_PROJECT_VERSION=""
-CONFIRMED="no"
-TMP_DIR=""
+PACKAGE_SPEC="workflow-loop==${SCRIPT_VERSION}"
+CHECK_ONLY="false"
+AUTO_YES="false"
+HOSTS=()
 
-while [ "$#" -gt 0 ]; do
-    case "$1" in
-        --project-root) PROJECT_ROOT="$2"; shift 2 ;;
-        --version) REQUESTED_VERSION="$2"; shift 2 ;;
-        --expected-project-version) EXPECTED_PROJECT_VERSION="$2"; shift 2 ;;
-        --confirmed) CONFIRMED="yes"; shift ;;
-        *) echo "错误：未知参数 $1" >&2; exit 2 ;;
-    esac
+usage() {
+  cat <<EOF
+Workflow Loop v${SCRIPT_VERSION} 升级脚本（macOS / Linux）
+用法：
+  ./update.sh [--project DIR] [--host HOST ...] [--package-spec SPEC] [--check-only] [--yes]
+说明：存在未结束旧版轮次时自动阻断；拒绝降级；仅刷新受管文件并保留设计、历史记录、穿刺资产与业务代码。
+EOF
+}
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --project)
+      PROJECT_ROOT="$2"
+      shift 2
+      ;;
+    --host)
+      HOSTS+=("$2")
+      shift 2
+      ;;
+    --package-spec)
+      PACKAGE_SPEC="$2"
+      shift 2
+      ;;
+    --check-only)
+      CHECK_ONLY="true"
+      shift
+      ;;
+    --yes)
+      AUTO_YES="true"
+      shift
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    *)
+      echo "错误：未知参数 $1" >&2
+      usage >&2
+      exit 2
+      ;;
+  esac
 done
 
-cleanup() {
-    if [ -n "${TMP_DIR}" ] && [ -d "${TMP_DIR}" ]; then
-        rm -rf "${TMP_DIR}"
-    fi
-}
-trap cleanup EXIT
+PROJECT_ROOT="$(cd "${PROJECT_ROOT}" && pwd)"
+if ! command -v uv >/dev/null 2>&1; then
+  echo "错误：未检测到 uv，无法更新全局工具包。" >&2
+  exit 1
+fi
 
-fail() {
-    echo "错误：$1" >&2
+HOST_ARGS=()
+for h in "${HOSTS[@]+"${HOSTS[@]}"}"; do
+  HOST_ARGS+=(--host "${h}")
+done
+
+WORKFLOW_BIN="$(command -v workflow || echo "${HOME}/.local/bin/workflow")"
+echo "=== 执行只读升级前置检查（检测未结旧轮次与版本方向）==="
+if [[ -x "${WORKFLOW_BIN}" ]] && "${WORKFLOW_BIN}" maintain --help >/dev/null 2>&1; then
+  CHECK_JSON="$("${WORKFLOW_BIN}" --project-root "${PROJECT_ROOT}" maintain update --check --json)"
+  echo "${CHECK_JSON}"
+  python3 -c 'import json, sys; d = json.loads(sys.argv[1]); sys.exit(0 if d.get("allowed") else 1)' "${CHECK_JSON}" || {
+    echo "升级前置检查未通过，已阻断且未改动任何文件。" >&2
     exit 1
-}
-
-[ "$(pwd -P)" = "$(cd "${PROJECT_ROOT}" 2>/dev/null && pwd -P)" ] \
-    || fail "更新脚本必须从目标项目根目录执行，不会向父目录查找。"
-[ -d "${PROJECT_ROOT}/.workflow_loop" ] \
-    || fail "当前目录缺少 .workflow_loop/，不是已安装项目根目录。"
-
-PYTHON_BIN=""
-for candidate in python3 python; do
-    if command -v "${candidate}" >/dev/null 2>&1 \
-        && "${candidate}" -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 11) else 1)' >/dev/null 2>&1; then
-        PYTHON_BIN="$(command -v "${candidate}")"
-        break
-    fi
-done
-[ -n "${PYTHON_BIN}" ] || fail "没有找到 Python 3.11 或更高版本；本次未修改任何内容。"
-
-UV_TOOL_BIN_DIR="${UV_TOOL_BIN_DIR:-${XDG_BIN_HOME:-$HOME/.local/bin}}"
-UV_TOOL_DIR="${UV_TOOL_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/uv/tools}"
-export UV_TOOL_BIN_DIR UV_TOOL_DIR
-TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/workflow_loop_update.XXXXXX")"
-
-UV_BIN=""
-if command -v uv >/dev/null 2>&1 && [ "$(uv --version 2>/dev/null | awk '{print $2}')" = "${UV_VERSION}" ]; then
-    UV_BIN="$(command -v uv)"
+  }
 else
-    case "$(uname -s)-$(uname -m)" in
-        Darwin-arm64) UV_ASSET="uv-aarch64-apple-darwin.tar.gz"; UV_SHA="${SHA_DARWIN_ARM64}" ;;
-        Darwin-x86_64) UV_ASSET="uv-x86_64-apple-darwin.tar.gz"; UV_SHA="${SHA_DARWIN_X64}" ;;
-        Linux-x86_64) UV_ASSET="uv-x86_64-unknown-linux-gnu.tar.gz"; UV_SHA="${SHA_LINUX_X64}" ;;
-        Linux-aarch64) UV_ASSET="uv-aarch64-unknown-linux-gnu.tar.gz"; UV_SHA="${SHA_LINUX_ARM64}" ;;
-        *) fail "暂不支持的平台组合：$(uname -s) $(uname -m)。" ;;
-    esac
-    command -v curl >/dev/null 2>&1 || fail "找不到 curl，无法取得固定版本 uv。"
-    curl -fsSL --proto '=https' -o "${TMP_DIR}/${UV_ASSET}" "${UV_BASE_URL}/${UV_ASSET}" \
-        || fail "uv 下载失败。"
-    if command -v sha256sum >/dev/null 2>&1; then
-        echo "${UV_SHA}  ${TMP_DIR}/${UV_ASSET}" | sha256sum -c - >/dev/null
-    elif command -v shasum >/dev/null 2>&1; then
-        [ "$(shasum -a 256 "${TMP_DIR}/${UV_ASSET}" | awk '{print $1}')" = "${UV_SHA}" ]
-    else
-        fail "找不到 sha256sum 或 shasum，无法校验 uv。"
-    fi
-    tar -xzf "${TMP_DIR}/${UV_ASSET}" -C "${TMP_DIR}"
-    UV_BIN="$(find "${TMP_DIR}" -type f -name uv | head -1)"
-    [ -n "${UV_BIN}" ] || fail "解压后找不到 uv。"
-    [ "$("${UV_BIN}" --version | awk '{print $2}')" = "${UV_VERSION}" ] \
-        || fail "下载的 uv 版本不等于 ${UV_VERSION}。"
-fi
-
-export REQUESTED_VERSION PYPI_JSON_URL GITHUB_API_URL
-TARGET_VERSION="$("${UV_BIN}" run --no-project --with 'packaging>=24.0' \
-    --python "${PYTHON_BIN}" --no-managed-python --no-python-downloads python - <<'PY'
-import json
-import os
-import urllib.request
-from packaging.version import Version, InvalidVersion
-
-def load(url):
-    req = urllib.request.Request(url, headers={"Accept": "application/json", "User-Agent": "workflow-loop-maintenance"})
-    with urllib.request.urlopen(req, timeout=30) as response:
-        value = json.loads(response.read().decode("utf-8"))
-    if not isinstance(value, dict):
-        raise SystemExit(f"元数据顶层不是对象: {url}")
-    return value
-
-requested = os.environ.get("REQUESTED_VERSION", "").strip()
-pypi = load(os.environ["PYPI_JSON_URL"])
-raw = requested or pypi.get("info", {}).get("version", "")
-try:
-    target = Version(raw)
-except InvalidVersion:
-    raise SystemExit(f"目标版本无效: {raw!r}")
-if target.is_prerelease or target.is_devrelease or target.local is not None:
-    raise SystemExit(f"目标版本不是正式版本: {target}")
-files = pypi.get("releases", {}).get(str(target), [])
-if not files or not any(not item.get("yanked", False) for item in files if isinstance(item, dict)):
-    raise SystemExit(f"PyPI 没有可用的正式版本 {target}")
-suffix = f"releases/tags/v{target}" if requested else "releases/latest"
-github = load(os.environ["GITHUB_API_URL"].rstrip("/") + "/" + suffix)
-if github.get("draft") or github.get("prerelease") or github.get("tag_name") != f"v{target}":
-    raise SystemExit(f"PyPI {target} 与 GitHub Release {github.get('tag_name')!r} 不一致")
-print(target)
-PY
-)" || fail "无法确认目标正式版本；本次未修改任何内容。"
-
-CURRENT_PROJECT_VERSION="$("${PYTHON_BIN}" - "${PROJECT_ROOT}/.workflow_loop/project.json" <<'PY'
+  python3 - "${PROJECT_ROOT}" "${SCRIPT_VERSION}" <<'PY' || {
 import json, sys
-with open(sys.argv[1], encoding="utf-8") as stream:
-    value = json.load(stream)
-print(value.get("installer_version", ""))
+from pathlib import Path
+root, target = Path(sys.argv[1]), sys.argv[2]
+proj_path = root / ".workflow_loop/project.json"
+if not proj_path.is_file():
+    print("当前项目尚未安装 Workflow Loop，请改用 install.sh 安装。", file=sys.stderr)
+    sys.exit(1)
+proj = json.loads(proj_path.read_text(encoding="utf-8"))
+cur = str(proj.get("installed_version") or proj.get("installer_version") or "0.0.0")
+state_path = root / ".workflow_loop/state.json"
+if proj.get("schema_version") != 2 and state_path.is_file():
+    st = json.loads(state_path.read_text(encoding="utf-8"))
+    run_st = str(st.get("run_status") or st.get("status") or "")
+    if run_st not in {"done", "aborted", "closed_manually", ""}:
+        wf_id = st.get("workflow_id", "unknown")
+        stage = st.get("current_stage") or st.get("stage") or "unknown"
+        print(f"检测到未结束的旧版轮次（workflow_id={wf_id}, stage={stage}, status={run_st}），请先在旧版收工或作废后再升级。", file=sys.stderr)
+        sys.exit(1)
+print(json.dumps({"allowed": True, "current_version": cur, "target_version": target, "mode": "legacy_preflight"}, ensure_ascii=False))
 PY
-)" || fail "无法读取项目安装版本。"
-if [ -n "${EXPECTED_PROJECT_VERSION}" ] && [ "${CURRENT_PROJECT_VERSION}" != "${EXPECTED_PROJECT_VERSION}" ]; then
-    fail "项目版本在确认后发生变化：确认时是 ${EXPECTED_PROJECT_VERSION}，现在是 ${CURRENT_PROJECT_VERSION}。"
+    echo "升级前置检查未通过，已阻断且未改动任何文件。" >&2
+    exit 1
+  }
 fi
 
-echo "─── 项目更新预检 ───"
-(cd "${PROJECT_ROOT}" && "${UV_BIN}" tool run --isolated \
-    --from "${PRODUCT_NAME}==${TARGET_VERSION}" --python "${PYTHON_BIN}" \
-    --no-managed-python --no-python-downloads workflow _update-project --check-only) \
-    || fail "目标版本拒绝更新当前项目；项目和全局命令均未修改。"
-
-EXISTING_WORKFLOW=""
-EXISTING_GLOBAL_VERSION="未安装"
-if command -v workflow >/dev/null 2>&1; then
-    EXISTING_WORKFLOW="$(command -v workflow)"
-elif [ -x "${UV_TOOL_BIN_DIR}/workflow" ]; then
-    EXISTING_WORKFLOW="${UV_TOOL_BIN_DIR}/workflow"
-fi
-if [ -n "${EXISTING_WORKFLOW}" ]; then
-    EXISTING_IDENTITY="$("${EXISTING_WORKFLOW}" --version 2>/dev/null || true)"
-    case "${EXISTING_IDENTITY}" in
-        "workflow-loop "*) EXISTING_GLOBAL_VERSION="${EXISTING_IDENTITY#workflow-loop }" ;;
-        *) fail "PATH 中的 workflow 不是 Workflow Loop：${EXISTING_WORKFLOW}。" ;;
-    esac
-fi
-if [ "${EXISTING_GLOBAL_VERSION}" != "未安装" ]; then
-    export EXISTING_GLOBAL_VERSION TARGET_VERSION
-    "${UV_BIN}" run --no-project --with 'packaging>=24.0' \
-        --python "${PYTHON_BIN}" --no-managed-python --no-python-downloads python - <<'PY' \
-        || fail "目标版本低于电脑全局命令版本，Workflow Loop 不允许降级。"
-import os
-from packaging.version import Version
-raise SystemExit(0 if Version(os.environ["TARGET_VERSION"]) >= Version(os.environ["EXISTING_GLOBAL_VERSION"]) else 1)
-PY
+if [[ "${CHECK_ONLY}" == "true" ]]; then
+  echo "只读升级检查完成，未修改任何文件。"
+  exit 0
 fi
 
-if [ "${CONFIRMED}" != "yes" ]; then
-    echo ""
-    echo "═══ Workflow Loop 更新确认 ═══"
-    echo "项目根目录: $(cd "${PROJECT_ROOT}" && pwd -P)"
-    echo "电脑全局命令版本: ${EXISTING_GLOBAL_VERSION}"
-    echo "当前项目版本: ${CURRENT_PROJECT_VERSION}"
-    echo "目标正式版本: ${TARGET_VERSION}"
-    echo "直接覆盖 AGENTS.md、两套静态仓库和 project.json 的安装版本字段；不备份。"
-    echo "保留当前轮次、历史、回退资料、业务代码和正式产物。"
-    [ -r /dev/tty ] || fail "无法取得交互终端，不能读取更新确认。"
-    printf "确认以上范围并开始更新？[y/N] "
-    read -r response < /dev/tty
-    case "${response}" in
-        [yY]|[yY][eE][sS]) ;;
-        *) echo "已取消。项目和电脑全局命令均未修改。"; exit 0 ;;
-    esac
+if [[ "${AUTO_YES}" != "true" ]]; then
+  printf "确认将全局命令与当前项目受管文件升级至 v%s 吗？输入 yes 继续：" "${SCRIPT_VERSION}"
+  read -r answer
+  if [[ "${answer}" != "yes" ]]; then
+    echo "已取消升级，未做任何修改。"
+    exit 0
+  fi
 fi
 
-if [ "${EXISTING_GLOBAL_VERSION}" != "${TARGET_VERSION}" ]; then
-    echo "更新电脑全局命令到 ${TARGET_VERSION}..."
-    "${UV_BIN}" tool install --force "${PRODUCT_NAME}==${TARGET_VERSION}" \
-        --python "${PYTHON_BIN}" --no-managed-python --no-python-downloads \
-        || fail "全局命令更新失败；项目尚未更新，可以重新执行同一命令。"
-fi
+echo "正在更新全局命令 workflow（${PACKAGE_SPEC}）..."
+uv tool install --upgrade "${PACKAGE_SPEC}"
 
-WORKFLOW_BIN="${UV_TOOL_BIN_DIR}/workflow"
-[ -x "${WORKFLOW_BIN}" ] || fail "更新后找不到 ${WORKFLOW_BIN}；项目尚未更新。"
-ACTUAL_IDENTITY="$("${WORKFLOW_BIN}" --version 2>/dev/null || true)"
-[ "${ACTUAL_IDENTITY}" = "workflow-loop ${TARGET_VERSION}" ] \
-    || fail "全局命令复核失败：得到 ${ACTUAL_IDENTITY:-空输出}。"
+WORKFLOW_BIN="$(command -v workflow || echo "${HOME}/.local/bin/workflow")"
+echo "正在刷新项目受管文件（保留旧设计、历史记录、穿刺资产与业务代码）..."
+"${WORKFLOW_BIN}" --project-root "${PROJECT_ROOT}" maintain update \
+  "${HOST_ARGS[@]+"${HOST_ARGS[@]}"}" --confirm --json
 
-echo "更新当前项目到 ${TARGET_VERSION}..."
-(cd "${PROJECT_ROOT}" && "${WORKFLOW_BIN}" _update-project --confirmed \
-    --expected-project-version "${CURRENT_PROJECT_VERSION}") \
-    || fail "项目更新未完成；全局命令保留实际结果，可以重新执行同一命令。"
-
-FINAL_PROJECT_VERSION="$("${PYTHON_BIN}" - "${PROJECT_ROOT}/.workflow_loop/project.json" <<'PY'
-import json, sys
-with open(sys.argv[1], encoding="utf-8") as stream:
-    print(json.load(stream).get("installer_version", ""))
-PY
-)"
-echo "═══ 更新完成 ═══"
-echo "电脑全局命令版本: ${TARGET_VERSION}"
-echo "当前项目版本: ${FINAL_PROJECT_VERSION}"
+echo "升级完成。如项目仍保留旧版 spec/代码架构设计.md，可按需运行："
+echo "  workflow --project-root \"${PROJECT_ROOT}\" maintain migrate-spec --dry-run --json"

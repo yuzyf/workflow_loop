@@ -1,0 +1,23 @@
+{
+  "type": "object",
+  "required": ["ticket_id", "test_cases", "full_test_entry"],
+  "properties": {
+    "ticket_id": {"type": "string", "minLength": 4},
+    "full_test_entry": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}},
+    "manual_only_ac_ids": {"type": "array", "items": {"type": "string"}},
+    "test_cases": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["tc_id", "ac_ids", "adapter", "argv", "targets"],
+        "properties": {
+          "tc_id": {"type": "string", "minLength": 3},
+          "ac_ids": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+          "adapter": {"type": "string", "enum": ["pytest_junit", "junit_xml", "exit_code_with_target"]},
+          "argv": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+          "targets": {"type": "array", "minItems": 1, "items": {"type": "string"}}
+        }
+      }
+    }
+  }
+}

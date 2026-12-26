@@ -1,0 +1,12 @@
+{
+  "fields": {
+    "生成文档哈希": "546061a91c604d042e396610fb169e863581c90ced5db7c12d6e8f605ee48b8f",
+    "生成文档路径": ".workflow_loop/records/2026-12-25-0254-from_scratch/architecture_changes_architecture_changes.md",
+    "缺陷文档哈希": {}
+  },
+  "documents": {
+    ".workflow_loop/records/2026-12-25-0254-from_scratch/architecture_changes_architecture_changes.md": {
+      "body_hash": "60629cdfdf0c305506df1d7cbb8f169e2cf53c6f007c98e8b504a42289d4011b"
+    }
+  }
+}

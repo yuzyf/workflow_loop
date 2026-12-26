@@ -1,0 +1,13 @@
+{
+  "type": "object",
+  "required": ["ticket_id", "spike_id", "question", "conclusion", "reusable", "asset_dir"],
+  "properties": {
+    "ticket_id": {"type": "string", "minLength": 4},
+    "spike_id": {"type": "string", "minLength": 2},
+    "question": {"type": "string", "minLength": 4},
+    "conclusion": {"type": "string", "minLength": 4},
+    "reusable": {"type": "boolean"},
+    "asset_dir": {"type": "string", "minLength": 1},
+    "run_command": {"type": "string"}
+  }
+}

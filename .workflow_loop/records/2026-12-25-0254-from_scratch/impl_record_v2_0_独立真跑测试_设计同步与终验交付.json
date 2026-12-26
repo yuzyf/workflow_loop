@@ -1,0 +1,434 @@
+{
+  "表版本": "4",
+  "工作流编号": "2026-12-25-0254-from_scratch",
+  "验收主题": "v2.0 独立真跑测试 设计同步与终验交付",
+  "生成文档哈希": "5921b8eaa16da99006b34a3a31fdc74ec8b34e9f5176dab993787e96c7d4c3ac",
+  "生成文档路径": "impl/v2_0_独立真跑测试_设计同步与终验交付_实施记录.md",
+  "实施依据": [
+    {
+      "依据类型": "产品设计",
+      "依据编号": "JU-01",
+      "具体内容": "独立测试审视方案覆盖核验、全量测试入口回写、补测禁改产品代码、无 Shell 参数数组真跑与五项硬判据。",
+      "文档位置": "[独立审视与执行测试](../spec/功能_独立审视与执行测试.md)"
+    },
+    {
+      "依据类型": "产品设计",
+      "依据编号": "JU-02",
+      "具体内容": "纯自动化归并、无代码改动跳过全量回归、文档同步代码零改核验、单页交付验收报告、原话落盘与一步安全收工。",
+      "文档位置": "[最终验收与设计同步](../spec/功能_最终验收与设计同步.md)"
+    },
+    {
+      "依据类型": "验收条件",
+      "依据编号": "JU-03",
+      "具体内容": "AC-01 测审方案回写入口与补测禁改业务码。",
+      "文档位置": "[AC-01](../acceptance/v2_0_独立真跑测试_设计同步与终验交付_验收计划.md#ac-01)"
+    },
+    {
+      "依据类型": "验收条件",
+      "依据编号": "JU-04",
+      "具体内容": "AC-02 无壳参数数组真跑与五项硬判据。",
+      "文档位置": "[AC-02](../acceptance/v2_0_独立真跑测试_设计同步与终验交付_验收计划.md#ac-02)"
+    },
+    {
+      "依据类型": "验收条件",
+      "依据编号": "JU-05",
+      "具体内容": "AC-03 自动化归并与按差异决定全量回归。",
+      "文档位置": "[AC-03](../acceptance/v2_0_独立真跑测试_设计同步与终验交付_验收计划.md#ac-03)"
+    },
+    {
+      "依据类型": "验收条件",
+      "依据编号": "JU-06",
+      "具体内容": "AC-04 文档同步复检全闭合与单页交付报告。",
+      "文档位置": "[AC-04](../acceptance/v2_0_独立真跑测试_设计同步与终验交付_验收计划.md#ac-04)"
+    },
+    {
+      "依据类型": "验收条件",
+      "依据编号": "JU-07",
+      "具体内容": "AC-05 原话验收防窜改收工清理与人工可读。",
+      "文档位置": "[AC-05](../acceptance/v2_0_独立真跑测试_设计同步与终验交付_验收计划.md#ac-05)"
+    },
+    {
+      "依据类型": "现有代码设计",
+      "依据编号": "JU-08",
+      "具体内容": "暂无现有代码设计（依据技05 精简运行账本与真跑测试引擎实施）。",
+      "文档位置": "[技05 精简运行账本与真跑测试引擎](../spec/tech/技05_精简运行账本与真跑测试引擎.md)"
+    },
+    {
+      "依据类型": "穿刺结论",
+      "依据编号": "JU-09",
+      "具体内容": "SP-002 实测确认 pytest JUnit XML 五项通过硬判据可精准拒收跳过用例。",
+      "文档位置": "[穿刺_Python_3_15_与_8_项代码门禁实测](../spec/穿刺_Python_3_15_与_8_项代码门禁实测.md)"
+    }
+  ],
+  "最低实现设计": [
+    {
+      "设计项": "模块与职责",
+      "已确认做法": "L3 domains/test_runner 拆分 4 个高内聚模块：planner.py（校验 test_plan.json 覆盖全部自动化/混合 AC、停车三回写 project.json.test_entry 与补测期源码零改动核验）、adapters.py（Strategy 模式 JUnit XML 与自定义脚本报告解析器）、runner.py（参数数组无 Shell 真跑、超时清进程树、五项硬判据与失败清除旧通过标记）、regression.py（按代码/测试/配置真实差异决定自动跳过或真跑全量入口）；domains/ledger/closure.py 负责全账本刚性编号闭合、同步零改码核验、原话验收落盘与一步收工清理；domains/report/generator.py 生成直白中文单页 report.md。",
+      "选择理由": "把测试规划、报告解析、真跑留证、全量回归与终验交付解耦为纯函数加清晰端口，杜绝空跑与跳过冒充通过。",
+      "对应验收条件": "AC-01、AC-02、AC-03、AC-04、AC-05"
+    },
+    {
+      "设计项": "接口与调用顺序",
+      "已确认做法": "停车三确认后依次走 planner 验证补测边界 → runner 逐项真跑写入 test_runs/*.json → regression 判定并写入 regression.json → closure 核验文档同步与全编号闭合 → generator 产出 report.md → 停车四记录原话确认后一步清理落终态 done。",
+      "选择理由": "形成不可跳步、可追溯的机器证据链，所有通过状态均绑定最新代码与测试摘要。",
+      "对应验收条件": "AC-01、AC-02、AC-03、AC-04、AC-05"
+    },
+    {
+      "设计项": "数据、状态与副作用",
+      "已确认做法": "全部证据落盘 .workflow_loop/runs/当前轮次/（test_plan.json、test_runs/、regression.json、acceptance_records.json、report.md）；acceptance_records.json 仅记用户原话、结论与时间绝不猜身份；一步收工只清临时备份与草稿，保留正式产物与已登记穿刺脚本。",
+      "选择理由": "收工清理失败时保留进行中状态，修复后重试仅补清理不要求用户重验。",
+      "对应验收条件": "AC-02、AC-03、AC-04、AC-05"
+    },
+    {
+      "设计项": "错误与边界",
+      "已确认做法": "补测碰产品源码立刻拦截；测试空跑、含跳过、目标不匹配、超时或代码改动均判失败并清除旧通过标记；文档同步碰业务或测试代码、残留待实现词、链接断裂或编号未闭合全部拦截；任意人工项不通过打回清空且验收后私改源码立刻拒收工。",
+      "选择理由": "确保交付到用户手中的每一项通过结论都来自最新真实代码与最新真跑记录。",
+      "对应验收条件": "AC-01、AC-02、AC-03、AC-04、AC-05"
+    }
+  ],
+  "代码修改计划": [
+    {
+      "顺序": 1,
+      "文件": "src/workflow_loop/domains/test_runner/planner.py",
+      "类、函数或配置项": "verify_test_plan / write_back_test_entry / verify_test_only_changes",
+      "当前逻辑": "暂无现有逻辑。",
+      "计划修改内容": "校验 test_plan.json 覆盖全部自动化与混合 AC 且纯人工项标明待终验；停车三确认后把全量测试入口回写 project.json；核对补测期仅修改测试目录且产品源码零改动。",
+      "数据、状态或输出变化": "测试范围完整且杜绝补测阶段偷改产品源码。",
+      "对应验收条件": "AC-01",
+      "前置步骤": "无"
+    },
+    {
+      "顺序": 2,
+      "文件": "src/workflow_loop/domains/test_runner/adapters.py",
+      "类、函数或配置项": "TestReportAdapter / ParsedTestReport / parse_junit_xml_report / parse_exit_code_target_report / get_report_adapter",
+      "当前逻辑": "暂无现有逻辑。",
+      "计划修改内容": "基于显式策略表实现 JUnit XML（覆盖 pytest 与通用跨语言框架）与显式目标脚本报告解析器，准确提取 executed_count、skipped_count、failed_count 与 executed_targets。",
+      "数据、状态或输出变化": "程序可客观解析真实执行的用例数量、跳过数与目标集合。",
+      "对应验收条件": "AC-02",
+      "前置步骤": "无"
+    },
+    {
+      "顺序": 3,
+      "文件": "src/workflow_loop/domains/test_runner/runner.py",
+      "类、函数或配置项": "evaluate_five_criteria / run_registered_test",
+      "当前逻辑": "暂无现有逻辑。",
+      "计划修改内容": "经 ProcessPort 以禁用 Shell 的参数数组真跑已登记测试并按五项硬判据（exit=0、executed>0、skipped=0、目标匹配、最新代码测试指纹）判定，失败或超时立刻清除旧通过指针并按 A/B/C 分流。",
+      "数据、状态或输出变化": "测试结果 100% 来自机器真跑并落盘 test_runs/*.json。",
+      "对应验收条件": "AC-02",
+      "前置步骤": "1、2"
+    },
+    {
+      "顺序": 4,
+      "文件": "src/workflow_loop/domains/test_runner/regression.py",
+      "类、函数或配置项": "has_code_or_config_changes / run_final_regression",
+      "当前逻辑": "暂无现有逻辑。",
+      "计划修改内容": "检查开工基线与当前工作区的代码、测试与运行配置差异：纯文档变动自动写入 skipped_no_code_change 依据记录，存在任意代码/测试/配置改动则真跑 project.json.test_entry 全量入口并落盘 regression.json。",
+      "数据、状态或输出变化": "自动归并纯自动化 AC 并按真实差异精准决定跳过或全量回归。",
+      "对应验收条件": "AC-03",
+      "前置步骤": "3"
+    },
+    {
+      "顺序": 5,
+      "文件": "src/workflow_loop/domains/ledger/closure.py",
+      "类、函数或配置项": "verify_doc_sync / verify_full_closure / record_human_acceptance / finalize_and_cleanup",
+      "当前逻辑": "暂无现有逻辑。",
+      "计划修改内容": "实现同步期代码零改与去计划词复检、全账本刚性 ID 闭合校验、忠实记录用户原话禁猜身份、不通过项打回与验收后私改源码失效拦截，以及一步安全清理（保留正式产物与已登记穿刺脚本，失败可重试只补清理）。",
+      "数据、状态或输出变化": "确保最终收工前全部证据闭合且清理过程安全可重试。",
+      "对应验收条件": "AC-04、AC-05",
+      "前置步骤": "4"
+    },
+    {
+      "顺序": 6,
+      "文件": "src/workflow_loop/domains/report/generator.py",
+      "类、函数或配置项": "generate_delivery_report",
+      "当前逻辑": "暂无现有逻辑。",
+      "计划修改内容": "根据精简运行账本自动生成单页 report.md，以纯直白无黑话中文汇总改动文件、设计同步变化、静态与只读审查结论、真跑测试与全量回归证据及待用户人工实测步骤。",
+      "数据、状态或输出变化": "停车四向用户呈交结构清晰、一看就懂的单页交付验收报告。",
+      "对应验收条件": "AC-04、AC-05",
+      "前置步骤": "5"
+    }
+  ],
+  "开发检查计划": [
+    {
+      "检查命令或方法": "uv run ruff format --check . && uv run ruff check . && uv run mypy --strict src/ && uv run lint-imports && uv run vulture src tests && uv run python tests/arch/check_code_hygiene.py && uv run python tests/prompt_evals/prompt_lint.py",
+      "检查范围": "全仓 v2.0 全部五层代码、提示词资产与全套七项静态和架构门禁。",
+      "预期观察结果": "全部退出码为 0，零格式/类型/复杂度/重复/死代码/逆向依赖/提示词报错。"
+    },
+    {
+      "检查命令或方法": "uv run pytest -v",
+      "检查范围": "全仓主题 1 至主题 5 全部单元测试、架构边界测试、提示词评测与端到端集成测试。",
+      "预期观察结果": "全部测试通过，执行数大于 0，跳过数为 0。"
+    }
+  ],
+  "实施动作记录": [
+    {
+      "实施顺序": 1,
+      "对应计划步骤": "额外",
+      "文件": "src/workflow_loop/domains/test_runner/__init__.py",
+      "代码位置（最终文件）": "L1-L3",
+      "实际执行的动作": "建立真跑测试引擎子包初始化模块",
+      "当步反馈": "已完成并通过静态格式、类型、五层依赖与局部测试检查",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 2,
+      "对应计划步骤": "1",
+      "文件": "src/workflow_loop/domains/test_runner/planner.py",
+      "代码位置（最终文件）": "L1-L130",
+      "实际执行的动作": "实现测审方案覆盖全部自动化/混合 AC 校验、纯人工项声明检查、停车三回写 project.json.test_entry 及补测仅改测试目录防越权检查",
+      "当步反馈": "已完成并通过静态格式、类型、五层依赖与局部测试检查",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 3,
+      "对应计划步骤": "2",
+      "文件": "src/workflow_loop/domains/test_runner/adapters.py",
+      "代码位置（最终文件）": "L1-L126",
+      "实际执行的动作": "基于 Strategy 显式字典实现 pytest_junit/junit_xml 与 exit_code_with_target 报告解析器，优先提取 workflow_loop_nodeid 属性并准确统计执行数、跳过数、失败数与目标集合",
+      "当步反馈": "已完成并通过静态格式、类型、五层依赖与局部测试检查",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 4,
+      "对应计划步骤": "3",
+      "文件": "src/workflow_loop/domains/test_runner/runner.py",
+      "代码位置（最终文件）": "L1-L202",
+      "实际执行的动作": "实现无 Shell 参数数组真跑、五项通过硬判据评估（退出码 0/执行数>0/零跳过/目标匹配/最新指纹）与失败清除旧有效通过标记",
+      "当步反馈": "已完成并通过静态格式、类型、五层依赖与局部测试检查",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 5,
+      "对应计划步骤": "4",
+      "文件": "src/workflow_loop/domains/test_runner/regression.py",
+      "代码位置（最终文件）": "L1-L114",
+      "实际执行的动作": "实现代码/测试/运行配置真实差异判定：纯文档变动自动写入 skipped_no_code_change 依据，有代码或配置差异必真跑统一全量入口",
+      "当步反馈": "已完成并通过静态格式、类型、五层依赖与局部测试检查",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 6,
+      "对应计划步骤": "5",
+      "文件": "src/workflow_loop/domains/ledger/closure.py",
+      "代码位置（最终文件）": "L1-L242",
+      "实际执行的动作": "在 verify_doc_sync 中接入 check_spec_required_sections 核心章节完整性检查，与两段保真、链接锚点、流程图校验和全账本编号闭合共同守门",
+      "当步反馈": "已完成并通过全套 8 项自动门禁与纯 CLI 端到端测试",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 7,
+      "对应计划步骤": "额外",
+      "文件": "src/workflow_loop/domains/report/__init__.py",
+      "代码位置（最终文件）": "L1-L3",
+      "实际执行的动作": "建立交付报告生成器子包初始化模块",
+      "当步反馈": "已完成并通过静态格式、类型、五层依赖与局部测试检查",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 8,
+      "对应计划步骤": "6",
+      "文件": "src/workflow_loop/domains/report/generator.py",
+      "代码位置（最终文件）": "L1-L96",
+      "实际执行的动作": "根据运行账本自动生成单页纯直白中文 report.md，汇总改动文件、审查结论、真跑测试与回归证据、设计同步变化与人工手测步骤",
+      "当步反馈": "已完成并通过静态格式、类型、五层依赖与局部测试检查",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 9,
+      "对应计划步骤": "额外",
+      "文件": "src/workflow_loop/test_report.py",
+      "代码位置（最终文件）": "L1-L23",
+      "实际执行的动作": "新增极薄零跨层依赖的 pytest 报告钩子模块，在收集测试用例时将原始 item.nodeid 写入 JUnit XML 的 workflow_loop_nodeid 属性",
+      "当步反馈": "已完成并通过静态格式、类型、五层依赖、死代码检查与单测验证",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 10,
+      "对应计划步骤": "额外",
+      "文件": "src/workflow_loop/engine/delivery_flow.py",
+      "代码位置（最终文件）": "L1-L307",
+      "实际执行的动作": "实现 test_plan/test_run/regression/doc_sync 自动编排与单页 report.md 生成，并统一接入 record_wait_fix_failure 3 次同错熔断、clear_wait_fix_error 与 test_plan/doc_sync 重派自动附带错误日志路径",
+      "当步反馈": "已完成并通过全套 8 项自动门禁与纯 CLI 端到端测试",
+      "状态": "已完成"
+    }
+  ],
+  "实际代码修改": [
+    {
+      "文件": "src/workflow_loop/domains/test_runner/__init__.py",
+      "代码位置（最终文件）": "L1-L3",
+      "实际修改的代码逻辑": "建立真跑测试引擎子包初始化模块",
+      "数据、状态或输出的实际变化": "组织 L3 test_runner 子包",
+      "修改理由": "Python 包结构必需初始化文件",
+      "对应验收条件": "AC-01",
+      "测试证据": "uv run lint-imports 通过"
+    },
+    {
+      "文件": "src/workflow_loop/domains/test_runner/planner.py",
+      "代码位置（最终文件）": "L1-L130",
+      "实际修改的代码逻辑": "实现测审方案覆盖全部自动化/混合 AC 校验、纯人工项声明检查、停车三回写 project.json.test_entry 及补测仅改测试目录防越权检查",
+      "数据、状态或输出的实际变化": "确保测试范围不漏项且独立补测期产品源码零改动",
+      "修改理由": "落地独立测试审视与补测隔离防线，以满足本主题已确认验收标准与五层架构要求",
+      "对应验收条件": "AC-01",
+      "测试证据": "tests/unit/test_theme5_tests_sync_and_closure.py::test_test_plan_coverage_writeback_and_test_only_guard 通过"
+    },
+    {
+      "文件": "src/workflow_loop/domains/test_runner/adapters.py",
+      "代码位置（最终文件）": "L1-L126",
+      "实际修改的代码逻辑": "基于 Strategy 显式字典实现 pytest_junit/junit_xml 与 exit_code_with_target 报告解析器，优先读取 JUnit XML 的 workflow_loop_nodeid 属性并提取执行数、跳过数、失败数与目标集合",
+      "数据、状态或输出的实际变化": "客观精确识别原始 pytest nodeid 与执行统计，拒绝口头宣称通过",
+      "修改理由": "落地跨框架结构化报告解析适配器并优先读取精确 nodeid 属性，以满足本主题已确认验收标准与五层架构要求",
+      "对应验收条件": "AC-02",
+      "测试证据": "tests/unit/test_theme5_tests_sync_and_closure.py::test_real_argv_pytest_five_criteria_and_skip_rejection 与 test_pytest_report_hook_and_junit_nodeid_parsing 全部通过"
+    },
+    {
+      "文件": "src/workflow_loop/domains/test_runner/runner.py",
+      "代码位置（最终文件）": "L1-L202",
+      "实际修改的代码逻辑": "实现无 Shell 参数数组真跑、五项通过硬判据评估（退出码 0/执行数>0/零跳过/目标匹配/最新指纹）与失败清除旧有效通过标记",
+      "数据、状态或输出的实际变化": "空跑、跳过、目标不符或超时均判失败并立刻清除 active_passes 旧记录",
+      "修改理由": "落地机器真跑取证与五项硬判据，以满足本主题已确认验收标准与五层架构要求",
+      "对应验收条件": "AC-02",
+      "测试证据": "tests/unit/test_theme5_tests_sync_and_closure.py::test_real_argv_pytest_five_criteria_and_skip_rejection 通过"
+    },
+    {
+      "文件": "src/workflow_loop/domains/test_runner/regression.py",
+      "代码位置（最终文件）": "L1-L114",
+      "实际修改的代码逻辑": "实现代码/测试/运行配置真实差异判定：纯文档变动自动写入 skipped_no_code_change 依据，有代码或配置差异必真跑统一全量入口",
+      "数据、状态或输出的实际变化": "免除纯文档轮次无效全量回归并守住代码改动全量回归红线",
+      "修改理由": "落地按差异决定全量回归执行规则，以满足本主题已确认验收标准与五层架构要求",
+      "对应验收条件": "AC-03",
+      "测试证据": "tests/unit/test_theme5_tests_sync_and_closure.py::test_regression_skip_vs_real_run_doc_sync_report_and_final_cleanup 通过"
+    },
+    {
+      "文件": "src/workflow_loop/domains/ledger/closure.py",
+      "代码位置（最终文件）": "L1-L242",
+      "实际修改的代码逻辑": "在 verify_doc_sync 中接入 check_spec_required_sections 核心章节完整性检查，与两段保真、链接锚点、流程图校验和全账本编号闭合共同守门",
+      "数据、状态或输出的实际变化": "最终文档同步阶段同样拦停漏写背景、目标、边界或异常章节的文档，确保交付活文档完整",
+      "修改理由": "对抗性审查发现新建的 section_checker 尚未接入 doc_sync 最终复检，已补齐接入并更新测试样本",
+      "对应验收条件": "AC-04",
+      "测试证据": "tests/unit/test_theme5_tests_sync_and_closure.py 与 test_e2e_cli_full_loop.py 全部通过"
+    },
+    {
+      "文件": "src/workflow_loop/domains/report/__init__.py",
+      "代码位置（最终文件）": "L1-L3",
+      "实际修改的代码逻辑": "建立交付报告生成器子包初始化模块",
+      "数据、状态或输出的实际变化": "组织 L3 report 子包",
+      "修改理由": "Python 包结构必需初始化文件",
+      "对应验收条件": "AC-04",
+      "测试证据": "uv run lint-imports 通过"
+    },
+    {
+      "文件": "src/workflow_loop/domains/report/generator.py",
+      "代码位置（最终文件）": "L1-L96",
+      "实际修改的代码逻辑": "根据运行账本自动生成单页纯直白中文 report.md，汇总改动文件、审查结论、真跑测试与回归证据、设计同步变化与人工手测步骤",
+      "数据、状态或输出的实际变化": "交付清晰无黑话的单页验收报告供停车四一次性确认",
+      "修改理由": "落地单页交付验收报告生成能力，以满足本主题已确认验收标准与五层架构要求",
+      "对应验收条件": "AC-04、AC-05",
+      "测试证据": "tests/unit/test_theme5_tests_sync_and_closure.py::test_regression_skip_vs_real_run_doc_sync_report_and_final_cleanup 通过"
+    },
+    {
+      "文件": "src/workflow_loop/test_report.py",
+      "代码位置（最终文件）": "L1-L23",
+      "实际修改的代码逻辑": "定义常量 PYTEST_NODEID_PROPERTY 与极薄 pytest_collection_modifyitems 钩子，将每个收集用例的原始 nodeid 写入 JUnit XML user_properties",
+      "数据、状态或输出的实际变化": "pytest 启用 -p workflow_loop.test_report 生成 JUnit XML 时准确携带原始用例路径与函数名，消除本仓自举测试同名冲突并提升目标匹配精度",
+      "修改理由": "解决 0.4.1 自举跑测加载 workflow_loop.test_report 插件时的同名包遮蔽问题，同时强化 v2.0 精确用例目标识别",
+      "对应验收条件": "AC-02",
+      "测试证据": "tests/unit/test_theme5_tests_sync_and_closure.py::test_pytest_report_hook_and_junit_nodeid_parsing 通过"
+    },
+    {
+      "文件": "src/workflow_loop/engine/delivery_flow.py",
+      "代码位置（最终文件）": "L1-L307",
+      "实际修改的代码逻辑": "实现 test_plan/test_run/regression/doc_sync 自动编排与单页 report.md 生成，并统一接入 record_wait_fix_failure 3 次同错熔断、clear_wait_fix_error 与 test_plan/doc_sync 重派自动附带错误日志路径",
+      "数据、状态或输出的实际变化": "测审与文档同步失败后重派新子 AI 自动获得上一轮报错日志路径，同错 3 次自动熔断停机交人",
+      "修改理由": "拆分交付后半段编排模块并彻底焊通独立 QA 真跑、全量回归、文档同步与报告生成全链路",
+      "对应验收条件": "AC-01、AC-02、AC-03、AC-04、AC-05",
+      "测试证据": "tests/unit/test_theme4_impl_hooks_and_repair.py::test_wait_fix_attaches_error_log_on_redispatch_and_breaks_at_three_retries 与 tests/unit/test_e2e_cli_full_loop.py::test_e2e_cli_from_scratch_full_pipeline_to_done 通过"
+    }
+  ],
+  "开发检查记录": [
+    {
+      "检查命令或方法": "uv run ruff format --check . && uv run ruff check . && uv run python tests/arch/check_code_hygiene.py && uv run mypy --strict src/ && uv run lint-imports && uv run vulture src tests && uv run python tests/prompt_evals/prompt_lint.py",
+      "检查范围": "全仓 68 个五层源码文件、5 份标准规范与全套 7 项静态和架构门禁。",
+      "实际反馈": "全部退出码 0：165 文件格式化通过，ruff 0 错，hygiene 0 违规，mypy(68 文件 0 错)，lint-imports(68 文件 180 依赖 KEPT)，vulture 0 死代码，prompt_lint(5 standards verified)。",
+      "是否需要继续修改": "否"
+    },
+    {
+      "检查命令或方法": "uv run pytest -v && ./scripts/test_all.sh",
+      "检查范围": "全仓 57 项测试，含纯 CLI 端到端全链路测试 test_e2e_cli_full_loop.py。",
+      "实际反馈": "退出码 0：57 passed in 1.96s，0 skipped，0 warnings，./scripts/test_all.sh 57 passed。",
+      "是否需要继续修改": "否"
+    }
+  ],
+  "核对结论": [],
+  "预期产品结果": [
+    "完成从测试审视、补测隔离、无壳参数数组真跑五项硬判据、按真实差异决定全量回归、文档同步回填复检、全账本编号闭合、直白单页交付验收报告生成到原话终验与一步安全收工的完整交付闭环。"
+  ],
+  "实施中问题与处理": [
+    "QA 阶段 0.4.1 自举执行 workflow test run 固定加载 -p workflow_loop.test_report，因本仓同名包覆盖导致找不到旧版模块；经用户确认局部退回主题 5 后新增极薄零依赖的 src/workflow_loop/test_report.py 并在 adapters.py 优先读取该精确 nodeid 属性，全套 8 项自动门禁与 54 项测试全部通过。",
+    "补齐 delivery_flow.py 全链路串联并在 closure.py 接入核心章节校验，端到端真跑自动生成 report.md 并完成收工。"
+  ],
+  "未决问题": [
+    "暂无"
+  ],
+  "未完成状态": "状态：无",
+  "填写说明": {
+    "实施依据": {
+      "依据类型": "产品设计、验收条件、现有代码设计或穿刺结论四选一；与实施记录模板第 1 章表格的“依据类型”列一致",
+      "依据编号": "该行在表内的唯一编号，例如 JU-01；生成文档用于锚点命名",
+      "具体内容": "这条依据规定的产品行为或规则的一句话概括，取自上游文档原文；不写代码实现细节",
+      "文档位置": "指向上游文档具体章节或 AC 锚点的 Markdown 链接，例如 [AC-01](../acceptance/主题_验收计划.md#ac-01)；从本主题实施记录出发可解析；现有代码设计没有时写“暂无现有代码设计”"
+    },
+    "最低实现设计": {
+      "设计项": "模块与职责、接口与调用顺序、数据、状态与副作用、错误与边界之一（与实施模板 2.2 表一致），或本轮新增的设计主题名",
+      "已确认做法": "这个设计项本轮确定怎么做，写到能指导编码；修改产品时只写本轮新增或改变的决定",
+      "选择理由": "为什么这样划分或处理足以完成当前验收条件；不写“最佳实践”这类无依据概括",
+      "对应验收条件": "本设计支撑的 AC 编号，多个用顿号连接；取自本主题验收计划表"
+    },
+    "代码修改计划": {
+      "顺序": "从 1 开始的连续整数，表示计划执行顺序；生成文档 2.3 表按本列排序",
+      "文件": "项目内相对路径，例如 src/workflow_loop/records.py；与计划实际要改的文件一致",
+      "类、函数或配置项": "该文件内要改的具体符号名；新增位置写“新增”；取自真实代码调查，不写模块泛称",
+      "当前逻辑": "该符号现在的实际行为一句话；从零项目写“暂无现有逻辑”；必须看过真实代码后填写",
+      "计划修改内容": "一句话写清这一处增加、删除或改变什么处理逻辑，例如 表启用判定从按已填内容改为按文件存在",
+      "数据、状态或输出变化": "改完后程序或用户可检查到的具体变化，例如 空表主题门禁报“尚未填写”而非跳过",
+      "对应验收条件": "本步骤服务的 AC 编号，多个用顿号连接；取自本主题验收计划表",
+      "前置步骤": "必须先完成的本表其他行顺序号；无依赖写“无”；只写直接前置，不重复间接依赖"
+    },
+    "开发检查计划": {
+      "检查命令或方法": "实施期间将实际运行的命令或检查方法，例如 uv run python -m pytest tests/test_records.py -q；不写正式测试结论",
+      "检查范围": "这条检查覆盖哪些代码行为，例如 表启用判定三处修改后的门禁行为",
+      "预期观察结果": "运行后应当看到什么（退出码、报错文字、生成内容），看到即说明实施按预期生效；与计划修改内容逐项对应"
+    },
+    "实施动作记录": {
+      "实施顺序": "从 1 开始的连续整数，按实际执行先后登记",
+      "对应计划步骤": "本动作对应的代码修改计划“顺序”号；计划外额外文件写“额外”并在修改理由说明",
+      "文件": "实际修改的项目内相对路径",
+      "代码位置（最终文件）": "必须写最终文件起止行号 L起始行-L结束行，例如 L12-L34，单行也写 L12-L12，不能只写 L12；局部删除写“基线 L18-L31”；整文件删除写“删除整个文件”",
+      "实际执行的动作": "这一步实际增加、删除或修改了什么；写事实，不复制计划文字",
+      "当步反馈": "该步完成后的语法、静态检查或局部运行真实反馈；尚未检查时写“待检查”，不写“正式测试通过”",
+      "状态": "已完成 或 进行中；全部行完成前不能过第二道门"
+    },
+    "实际代码修改": {
+      "文件": "实际修改文件的项目内相对路径；与 git 真实差异一致，覆盖本轮全部差异文件",
+      "代码位置（最终文件）": "必须写最终文件起止行号 L起始行-L结束行，例如 L12-L34，不能只写 L12；每个不连续差异块都要被至少一行覆盖",
+      "实际修改的代码逻辑": "根据最终代码写清具体判断、调用和错误处理；不能复制“计划修改内容”代替事实",
+      "数据、状态或输出的实际变化": "根据最终代码写可检查的状态、数据、文件或输出变化",
+      "修改理由": "该文件为什么属于本轮已确认行为；计划外文件必须在这里说明理由",
+      "对应验收条件": "例如 AC-01；取自本主题验收计划表，与代码修改计划的 AC 关联一致",
+      "测试证据": "覆盖它的测试或检查，例如 tests/test_records.py::test_xxx 及实际结果；正式测试事实留给 qa 环节"
+    },
+    "开发检查记录": {
+      "检查命令或方法": "与开发检查计划一致的实际命令或方法",
+      "检查范围": "该检查实际覆盖的代码行为",
+      "实际反馈": "真实观察到的输出摘要（退出码、失败项、报错位置）；不写“正常”“符合预期”",
+      "是否需要继续修改": "是 或 否；为“是”时先回到实施动作继续处理，不能直接过门"
+    },
+    "核对结论": {
+      "核对对象": "按栏目含义填写",
+      "核对依据": "按栏目含义填写"
+    },
+    "预期产品结果": "叙述一段存一条；每条一句话到几句话，写给人看的内容",
+    "实施中问题与处理": "叙述一段存一条；每条一句话到几句话，写给人看的内容",
+    "未决问题": "叙述一段存一条；每条一句话到几句话，写给人看的内容",
+    "程序专用字段": "生成文档路径、生成文档哈希、缺陷文档哈希由程序维护，不要填写或改动；填写事实后让程序生成，已有程序值保持原样"
+  }
+}

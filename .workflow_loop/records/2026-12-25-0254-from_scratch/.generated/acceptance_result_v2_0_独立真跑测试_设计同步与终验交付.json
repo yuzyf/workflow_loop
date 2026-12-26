@@ -1,0 +1,12 @@
+{
+  "fields": {
+    "生成文档哈希": "9118e8016bada78fa7a7f1485a402425fbe660f923dcaed9a37b792bddc469a9",
+    "生成文档路径": "acceptance/v2_0_独立真跑测试_设计同步与终验交付_验收结果.md",
+    "缺陷文档哈希": {}
+  },
+  "documents": {
+    "acceptance/v2_0_独立真跑测试_设计同步与终验交付_验收结果.md": {
+      "body_hash": "08d76b5a8329f97fc02e9fca41f3198446e72ae11916e0fa0dd932068f0f0be7"
+    }
+  }
+}

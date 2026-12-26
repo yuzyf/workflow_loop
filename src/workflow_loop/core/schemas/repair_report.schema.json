@@ -1,0 +1,11 @@
+{
+  "type": "object",
+  "required": ["ticket_id", "slice_id", "root_cause", "fixed_files", "summary"],
+  "properties": {
+    "ticket_id": {"type": "string", "minLength": 4},
+    "slice_id": {"type": "string", "minLength": 2},
+    "root_cause": {"type": "string", "minLength": 4},
+    "fixed_files": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+    "summary": {"type": "string", "minLength": 4}
+  }
+}

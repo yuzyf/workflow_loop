@@ -1,0 +1,12 @@
+{
+  "fields": {
+    "生成文档哈希": "91ed5a9963bfd39066620201f91d85d9d711e919c59fa5a1a6392a223da37478",
+    "生成文档路径": "acceptance/v2_0_底座_提示词与宿主接入安装_验收结果.md",
+    "缺陷文档哈希": {}
+  },
+  "documents": {
+    "acceptance/v2_0_底座_提示词与宿主接入安装_验收结果.md": {
+      "body_hash": "472e26aa8f1d42d1b71e5a3f003b71eb56f93b94dc3a42ce9f46ade2b8b29fe4"
+    }
+  }
+}

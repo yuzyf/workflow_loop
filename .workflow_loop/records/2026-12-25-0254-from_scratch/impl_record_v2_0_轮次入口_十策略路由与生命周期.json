@@ -1,0 +1,520 @@
+{
+  "表版本": "4",
+  "工作流编号": "2026-12-25-0254-from_scratch",
+  "验收主题": "v2.0 轮次入口 十策略路由与生命周期",
+  "生成文档哈希": "1ca64ff2806be2d00565f2944a5e0b496f1960b10058fbc7d8168ed8fec39411",
+  "生成文档路径": "impl/v2_0_轮次入口_十策略路由与生命周期_实施记录.md",
+  "实施依据": [
+    {
+      "依据类型": "产品设计",
+      "依据编号": "JU-01",
+      "具体内容": "只读状态查询、十策略两步路由、防误清与幂等关卡确认、局部失效退回、双备份安全作废、授权提前收工与无需开发极简流程。",
+      "文档位置": "[开始与管理工作轮次](../spec/功能_开始与管理工作轮次.md)"
+    },
+    {
+      "依据类型": "产品设计",
+      "依据编号": "JU-02",
+      "具体内容": "无需开发任务四步极简规则、难撤销操作单条确认、转研发与失败不自动回滚。",
+      "文档位置": "[处理无需开发任务](../spec/功能_处理无需开发任务.md)"
+    },
+    {
+      "依据类型": "验收条件",
+      "依据编号": "JU-03",
+      "具体内容": "AC-01 只读查态禁双开与交接卡续跑。",
+      "文档位置": "[AC-01](../acceptance/v2_0_轮次入口_十策略路由与生命周期_验收计划.md#ac-01)"
+    },
+    {
+      "依据类型": "验收条件",
+      "依据编号": "JU-04",
+      "具体内容": "AC-02 十策略两步路由与多缺陷老仓分流。",
+      "文档位置": "[AC-02](../acceptance/v2_0_轮次入口_十策略路由与生命周期_验收计划.md#ac-02)"
+    },
+    {
+      "依据类型": "验收条件",
+      "依据编号": "JU-05",
+      "具体内容": "AC-03 事务启轮防误清与幂等关卡确认。",
+      "文档位置": "[AC-03](../acceptance/v2_0_轮次入口_十策略路由与生命周期_验收计划.md#ac-03)"
+    },
+    {
+      "依据类型": "验收条件",
+      "依据编号": "JU-06",
+      "具体内容": "AC-04 预演六项清单与按编号局部失效退回。",
+      "文档位置": "[AC-04](../acceptance/v2_0_轮次入口_十策略路由与生命周期_验收计划.md#ac-04)"
+    },
+    {
+      "依据类型": "验收条件",
+      "依据编号": "JU-07",
+      "具体内容": "AC-05 整轮作废四清单预检与中断续还。",
+      "文档位置": "[AC-05](../acceptance/v2_0_轮次入口_十策略路由与生命周期_验收计划.md#ac-05)"
+    },
+    {
+      "依据类型": "验收条件",
+      "依据编号": "JU-08",
+      "具体内容": "AC-06 授权提前收工与无需开发极简流程。",
+      "文档位置": "[AC-06](../acceptance/v2_0_轮次入口_十策略路由与生命周期_验收计划.md#ac-06)"
+    },
+    {
+      "依据类型": "现有代码设计",
+      "依据编号": "JU-09",
+      "具体内容": "暂无现有代码设计（依据技02 多智能体编排状态机与有界返修实施）。",
+      "文档位置": "[技02 多智能体编排状态机与有界返修](../spec/tech/技02_多智能体编排状态机与有界返修.md)"
+    }
+  ],
+  "最低实现设计": [
+    {
+      "设计项": "模块与职责",
+      "已确认做法": "L4 engine 拆分 7 个职责清晰模块：session.py 管唯一状态原子读写与 ≤30 行交接卡 handoff.md；intent.py 管两阶段路由、整句快捷口令匹配与 10 策略互斥校验；state_machine.py 管 start、confirm --gate 幂等落锁与 next 六步推进主循环；invalidation.py 管 return 6 项预演与沿编号局部失效；rollback.py 管 abort 四清单冻结幂等续还与两阶段 close-manual；light_task.py 管无需开发 4 步；runner_port.py 预留 30 行纯 Protocol。L5 interfaces/cli 提供 7 组统一命令与限短 JSON 及大白话输出。",
+      "选择理由": "遵循单一事实源和纯函数内核原则，使所有状态转移、路由和失效逻辑可在零外部副作用下穷举单测。",
+      "对应验收条件": "AC-01、AC-02、AC-03、AC-04、AC-05、AC-06"
+    },
+    {
+      "设计项": "接口与调用顺序",
+      "已确认做法": "所有日常操作经 CLI 7 组入口（status/route/start/next/confirm/return+abort+close-manual/maintain）进入 L4，查询命令严格零写盘；每次推进均输出固定限短 JSON 含 next_cli 与 handoff_summary，驱动主 Agent 按步执行。",
+      "选择理由": "把主流程控制权 100% 锁死在 Python 状态机，避免主 Agent 猜步骤或上下文膨胀。",
+      "对应验收条件": "AC-01、AC-02、AC-03"
+    },
+    {
+      "设计项": "数据、状态与副作用",
+      "已确认做法": "active_run.json 与 runs/当前轮次/session.json 仅经 session.py 加锁原子写盘；每次推进同步刷新 runs/当前轮次/handoff.md（严格 ≤30 行）；abort 写冻结清单 abort_manifest.json 按 pending/restoring/restored 推进；close-manual 先落 closing_prepared 再定向清理；light_task 不建回退备份与研发账本。",
+      "选择理由": "确保中途崩溃可恢复续跑，且随时新开空白聊天窗读交接卡即可无缝继续。",
+      "对应验收条件": "AC-01、AC-03、AC-05、AC-06"
+    },
+    {
+      "设计项": "错误与边界",
+      "已确认做法": "状态文件损坏明确指出文件与原因绝不误判空闲；已有活跃轮次拒开第二轮；带否定或复合语句不误触发快捷命令；无清理授权遇旧文档零删档拦停；非法退回目标直接拒绝；人工收工仅限写码后且原话非空，未跑阶段诚实标为 skipped_by_user。",
+      "选择理由": "防止误删、误跨关、误双开和伪造通过结论。",
+      "对应验收条件": "AC-01、AC-02、AC-03、AC-04、AC-05、AC-06"
+    }
+  ],
+  "代码修改计划": [
+    {
+      "顺序": 1,
+      "文件": "src/workflow_loop/engine/runner_port.py",
+      "类、函数或配置项": "OfflineRunnerPort",
+      "当前逻辑": "暂无现有逻辑。",
+      "计划修改内容": "按技02 预留不超过 30 行的纯 Protocol 扩展接口，供未来离线执行引擎外挂。",
+      "数据、状态或输出变化": "保持状态机扩展位极薄且不引入后台拉起逻辑。",
+      "对应验收条件": "AC-01",
+      "前置步骤": "无"
+    },
+    {
+      "顺序": 2,
+      "文件": "src/workflow_loop/engine/session.py",
+      "类、函数或配置项": "inspect_status / load_active_session / save_session / append_journal / render_handoff_markdown",
+      "当前逻辑": "暂无现有逻辑。",
+      "计划修改内容": "实现纯只读状态检查（绝不写盘、识别损坏状态）、加锁原子保存 session.json/active_run.json、追加 journal.jsonl 与自动刷新 ≤30 行 handoff.md。",
+      "数据、状态或输出变化": "状态查询零副作用，每次推进自动生成可供新会话秒接续的交接卡。",
+      "对应验收条件": "AC-01、AC-03",
+      "前置步骤": "1"
+    },
+    {
+      "顺序": 3,
+      "文件": "src/workflow_loop/engine/intent.py",
+      "类、函数或配置项": "route_utterance / route_confirmed_strategy / STRATEGY_CATALOG",
+      "当前逻辑": "暂无现有逻辑。",
+      "计划修改内容": "实现两阶段路由：阶段一严格整句快捷口令匹配（防否定/复合句误触）与 10 策略适用边界输出；阶段二参数互斥复核、老项目摸底前置、多缺陷独立编号分配、修缺陷改产品规则阻断与越界清单退出。",
+      "数据、状态或输出变化": "任何需求在开工前都输出确定性路线单与精确下一条命令。",
+      "对应验收条件": "AC-02",
+      "前置步骤": "2"
+    },
+    {
+      "顺序": 4,
+      "文件": "src/workflow_loop/engine/invalidation.py",
+      "类、函数或配置项": "preview_return / apply_return",
+      "当前逻辑": "暂无现有逻辑。",
+      "计划修改内容": "实现退回目标合法性校验、--dry-run 六项影响清单预演，以及正式退回时仅作废直接受影响主题记录、保留无关主题证据与永久保留首次写码前基线。",
+      "数据、状态或输出变化": "退回精准局部失效，不误伤无关主题证据与首次基线。",
+      "对应验收条件": "AC-04",
+      "前置步骤": "2"
+    },
+    {
+      "顺序": 5,
+      "文件": "src/workflow_loop/engine/rollback.py",
+      "类、函数或配置项": "preview_abort / apply_abort / close_manual",
+      "当前逻辑": "暂无现有逻辑。",
+      "计划修改内容": "实现整轮作废四清单预检与 abort_manifest.json 逐项幂等续还（绝不动范围外自改文件、保留已登记穿刺脚本），以及写码后原话非空校验的两阶段安全人工收工。",
+      "数据、状态或输出变化": "作废中途失败可接着还，人工收工失败可原参数重试且不伪造测试通过。",
+      "对应验收条件": "AC-05、AC-06",
+      "前置步骤": "2"
+    },
+    {
+      "顺序": 6,
+      "文件": "src/workflow_loop/engine/light_task.py",
+      "类、函数或配置项": "start_light_task / advance_light_task / approve_irreversible_action / escalate_to_dev / finish_light_task",
+      "当前逻辑": "暂无现有逻辑。",
+      "计划修改内容": "实现无需开发任务四步状态流转（讨论确认、难撤销操作单条批准、中途改码转研发、核对收工及失败作废保留现场不回滚）。",
+      "数据、状态或输出变化": "无需开发任务零重型备份与零研发门禁，难撤销操作全程可追踪。",
+      "对应验收条件": "AC-06",
+      "前置步骤": "2"
+    },
+    {
+      "顺序": 7,
+      "文件": "src/workflow_loop/engine/state_machine.py",
+      "类、函数或配置项": "start_run / confirm_gate / advance_next",
+      "当前逻辑": "暂无现有逻辑。",
+      "计划修改内容": "实现事务启轮（残余清理、开机双基线与穿刺继承、防误清与授权清场、承接旧设计校验）、绑定关卡名的幂等确认，以及 workflow next 六步确定性状态推进引擎。",
+      "数据、状态或输出变化": "完整驱动 10 策略全部节点流转并防止连点跨关。",
+      "对应验收条件": "AC-01、AC-03、AC-04、AC-05、AC-06",
+      "前置步骤": "3、4、5、6"
+    },
+    {
+      "顺序": 8,
+      "文件": "src/workflow_loop/interfaces/cli/formatters.py",
+      "类、函数或配置项": "format_json_response / format_plain_guidance",
+      "当前逻辑": "暂无现有逻辑。",
+      "计划修改内容": "实现严格限短 JSON 序列化（大段详情只输出硬盘路径）与直白无黑话的终端下一步指引格式化。",
+      "数据、状态或输出变化": "主 Agent 与用户在终端都能稳定获得简短清晰的输出。",
+      "对应验收条件": "AC-01、AC-02",
+      "前置步骤": "2"
+    },
+    {
+      "顺序": 9,
+      "文件": "src/workflow_loop/interfaces/cli/main.py",
+      "类、函数或配置项": "build_parser / main / dispatch_command",
+      "当前逻辑": "暂无现有逻辑。",
+      "计划修改内容": "实现 7 组统一命令行入口（status、route、start、next、confirm、return/abort/close-manual、maintain），完成启动期端口依赖装配与退出码映射。",
+      "数据、状态或输出变化": "全部 7 组 CLI 命令可直接运行并统一输出 JSON 或直白指引。",
+      "对应验收条件": "AC-01、AC-02、AC-03、AC-04、AC-05、AC-06",
+      "前置步骤": "7、8"
+    }
+  ],
+  "开发检查计划": [
+    {
+      "检查命令或方法": "uv run ruff format --check . && uv run ruff check . && uv run mypy --strict src/ && uv run lint-imports && uv run python tests/arch/check_code_hygiene.py",
+      "检查范围": "主题 2 全部 L4 engine 与 L5 CLI 代码规范、类型严格性、五层依赖与规模嵌套门禁。",
+      "预期观察结果": "全部退出码为 0，零违规项。"
+    },
+    {
+      "检查命令或方法": "uv run pytest tests/unit/test_theme2_*.py -q",
+      "检查范围": "只读查态、交接卡 ≤30 行、十策略路由防误触、启轮防误清与幂等确认、局部失效退回、作废中断续还、人工收工与轻任务。",
+      "预期观察结果": "全部用例通过且零跳过。"
+    }
+  ],
+  "实施动作记录": [
+    {
+      "实施顺序": 1,
+      "对应计划步骤": "额外",
+      "文件": "src/workflow_loop/engine/__init__.py",
+      "代码位置（最终文件）": "L1-L3",
+      "实际执行的动作": "建立 L4 engine 编排状态层初始化模块",
+      "当步反馈": "已完成并通过静态格式、类型、五层依赖与局部测试检查",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 2,
+      "对应计划步骤": "1",
+      "文件": "src/workflow_loop/engine/runner_port.py",
+      "代码位置（最终文件）": "L1-L16",
+      "实际执行的动作": "定义 16 行纯 Protocol OfflineRunnerPort 预留离线执行扩展口",
+      "当步反馈": "已完成并通过静态格式、类型、五层依赖与局部测试检查",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 3,
+      "对应计划步骤": "2",
+      "文件": "src/workflow_loop/engine/session.py",
+      "代码位置（最终文件）": "L1-L281",
+      "实际执行的动作": "实现纯只读 inspect_status、严格解析 load_session、加锁原子落盘 save_session、journal 追加与 ≤30 行交接卡 render_handoff_markdown",
+      "当步反馈": "已完成并通过静态格式、类型、五层依赖与局部测试检查",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 4,
+      "对应计划步骤": "3",
+      "文件": "src/workflow_loop/engine/intent.py",
+      "代码位置（最终文件）": "L1-L267",
+      "实际执行的动作": "实现 10 策略清册 STRATEGY_CATALOG、防否定复合句误触的阶段一 route_utterance 与强类型 RouteOptions 阶段二 route_confirmed_strategy",
+      "当步反馈": "已完成并通过静态格式、类型、五层依赖与局部测试检查",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 5,
+      "对应计划步骤": "4",
+      "文件": "src/workflow_loop/engine/invalidation.py",
+      "代码位置（最终文件）": "L1-L191",
+      "实际执行的动作": "实现退回目标早于当前步校验、六项影响清单只读预演 preview_return 及按编号局部作废并永久保留首次基线的 apply_return",
+      "当步反馈": "已完成并通过静态格式、类型、五层依赖与局部测试检查",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 6,
+      "对应计划步骤": "5",
+      "文件": "src/workflow_loop/engine/rollback.py",
+      "代码位置（最终文件）": "L1-L287",
+      "实际执行的动作": "承接 guard_from_scratch_clean 全目录清场守卫，统一探测并清理旧 spec/、acceptance/、qa/、impl/、bug/ 与 需求交付追踪表.md",
+      "当步反馈": "已完成并通过全套 8 项自动门禁与 58 项测试",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 7,
+      "对应计划步骤": "6",
+      "文件": "src/workflow_loop/engine/light_task.py",
+      "代码位置（最终文件）": "L1-L97",
+      "实际执行的动作": "实现无需开发任务四步极简启动、难撤销操作单条批准、中途改码转研发及失败作废保现场不回滚",
+      "当步反馈": "已完成并通过静态格式、类型、五层依赖与局部测试检查",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 8,
+      "对应计划步骤": "7",
+      "文件": "src/workflow_loop/engine/state_machine.py",
+      "代码位置（最终文件）": "L1-L347",
+      "实际执行的动作": "委托 rollback.guard_from_scratch_clean 执行全目录清场守卫，并在 advance_next 中自动拦截活跃 role.spiker.verify 派单转交 verify_active_spike_ticket 核验",
+      "当步反馈": "已完成并通过全套 8 项自动门禁与 58 项测试",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 9,
+      "对应计划步骤": "额外",
+      "文件": "src/workflow_loop/engine/dispatcher.py",
+      "代码位置（最终文件）": "L1-L123",
+      "实际执行的动作": "实现派活单一次性 ticket_id、before_tree_digest、prompt_sha256 记账，以及 _append_retry_error_section 在重派新子 AI 时自动将上一轮 errors/*.log 路径与逐项修复指令写入新派活单正文",
+      "当步反馈": "已完成并通过静态格式、类型、五层依赖与局部测试检查",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 10,
+      "对应计划步骤": "额外",
+      "文件": "src/workflow_loop/interfaces/cli/__init__.py",
+      "代码位置（最终文件）": "L1-L3",
+      "实际执行的动作": "建立 L5 CLI 子包初始化模块",
+      "当步反馈": "已完成并通过静态格式、类型、五层依赖与局部测试检查",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 11,
+      "对应计划步骤": "8",
+      "文件": "src/workflow_loop/interfaces/cli/formatters.py",
+      "代码位置（最终文件）": "L1-L92",
+      "实际执行的动作": "补充 Python 版本、平台、穿刺编号、预览哈希与补齐锚点数等直白中文标签",
+      "当步反馈": "已完成并通过全套 8 项自动门禁与 58 项测试",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 12,
+      "对应计划步骤": "9",
+      "文件": "src/workflow_loop/interfaces/cli/main.py",
+      "代码位置（最终文件）": "L1-L389",
+      "实际执行的动作": "新增 parse_cli_args 按 -- 切分尾参彻底解决带短横线子命令参数解析冲突，接入 maintain repair-links / set-test-entry 与 next --spike-id / --rerun-spike",
+      "当步反馈": "已完成并通过全套 8 项自动门禁与 58 项测试",
+      "状态": "已完成"
+    },
+    {
+      "实施顺序": 13,
+      "对应计划步骤": "额外",
+      "文件": "src/workflow_loop/engine/design_flow.py",
+      "代码位置（最终文件）": "L1-L360",
+      "实际执行的动作": "实现 init_design/spec/ac 阶段自动推进、verify_gate_preconditions 强前置守卫，并统一接入 record_wait_fix_failure 3 次同错熔断、clear_wait_fix_error 与重派自动附带 errors/*.log 路径",
+      "当步反馈": "已完成并通过全套 8 项自动门禁与纯 CLI 端到端测试",
+      "状态": "已完成"
+    }
+  ],
+  "实际代码修改": [
+    {
+      "文件": "src/workflow_loop/engine/__init__.py",
+      "代码位置（最终文件）": "L1-L3",
+      "实际修改的代码逻辑": "建立 L4 engine 编排状态层初始化模块",
+      "数据、状态或输出的实际变化": "供五层依赖合约识别 L4 编排层",
+      "修改理由": "Python 包结构必需初始化文件",
+      "对应验收条件": "AC-01",
+      "测试证据": "uv run lint-imports 五层合约 KEPT"
+    },
+    {
+      "文件": "src/workflow_loop/engine/runner_port.py",
+      "代码位置（最终文件）": "L1-L16",
+      "实际修改的代码逻辑": "定义 16 行纯 Protocol OfflineRunnerPort 预留离线执行扩展口",
+      "数据、状态或输出的实际变化": "满足 ≤30 行预留边界且首版不拉起外部后台进程",
+      "修改理由": "落实技02 扩展预留约定，以满足本主题已确认验收标准与五层架构要求",
+      "对应验收条件": "AC-01",
+      "测试证据": "tests/arch/test_layer_boundaries.py::test_single_source_enums_and_reserved_offline_port 通过"
+    },
+    {
+      "文件": "src/workflow_loop/engine/session.py",
+      "代码位置（最终文件）": "L1-L281",
+      "实际修改的代码逻辑": "实现纯只读 inspect_status、严格解析 load_session、加锁原子落盘 save_session、journal 追加与 ≤30 行交接卡 render_handoff_markdown",
+      "数据、状态或输出的实际变化": "查态零写盘、坏状态显式报错、每次推进自动刷新 ≤30 行 handoff.md",
+      "修改理由": "建立状态唯一读写口与跨会话无损续跑能力",
+      "对应验收条件": "AC-01、AC-03",
+      "测试证据": "tests/unit/test_theme2_routing_and_lifecycle.py::test_readonly_status_corrupt_error_and_handoff_limit 通过"
+    },
+    {
+      "文件": "src/workflow_loop/engine/intent.py",
+      "代码位置（最终文件）": "L1-L267",
+      "实际修改的代码逻辑": "实现 10 策略清册 STRATEGY_CATALOG、防否定复合句误触的阶段一 route_utterance 与强类型 RouteOptions 阶段二 route_confirmed_strategy",
+      "数据、状态或输出的实际变化": "互斥参数、轻任务碰代码、修缺陷改规则、越界需求全部精准拦停并支持多缺陷编号与老仓摸底前置",
+      "修改理由": "落地两阶段十策略确定性路由，以满足本主题已确认验收标准与五层架构要求",
+      "对应验收条件": "AC-02",
+      "测试证据": "tests/unit/test_theme2_routing_and_lifecycle.py::test_ten_strategy_two_stage_routing_guards 通过"
+    },
+    {
+      "文件": "src/workflow_loop/engine/invalidation.py",
+      "代码位置（最终文件）": "L1-L191",
+      "实际修改的代码逻辑": "实现退回目标早于当前步校验、六项影响清单只读预演 preview_return 及按编号局部作废并永久保留首次基线的 apply_return",
+      "数据、状态或输出的实际变化": "退回精准作废受影响主题记录、保留无关主题证据与首次 impl_entry_baseline",
+      "修改理由": "落地显式退回与局部失效机制，以满足本主题已确认验收标准与五层架构要求",
+      "对应验收条件": "AC-04",
+      "测试证据": "tests/unit/test_theme2_routing_and_lifecycle.py::test_return_preview_and_scoped_invalidation 通过"
+    },
+    {
+      "文件": "src/workflow_loop/engine/rollback.py",
+      "代码位置（最终文件）": "L1-L287",
+      "实际修改的代码逻辑": "承接 guard_from_scratch_clean 全目录清场守卫，统一探测并清理旧 spec/、acceptance/、qa/、impl/、bug/ 与 需求交付追踪表.md",
+      "数据、状态或输出的实际变化": "从 0.4.1 升至 v2.0 执行 from_scratch --confirm-clean 时彻底清理全部旧过程产物且不漏目录",
+      "修改理由": "第二轮对抗性审查发现清场仅覆盖 spec/，现扩展至全部 5 个旧目录及追踪表并与 --keep-spec 口径一致",
+      "对应验收条件": "AC-03、AC-05",
+      "测试证据": "tests/unit/test_e2e_cli_full_loop.py::test_spike_dispatch_rerun_ast_symbols_repair_links_doctor_and_clean 通过"
+    },
+    {
+      "文件": "src/workflow_loop/engine/light_task.py",
+      "代码位置（最终文件）": "L1-L97",
+      "实际修改的代码逻辑": "实现无需开发任务四步极简启动、难撤销操作单条批准、中途改码转研发及失败作废保现场不回滚",
+      "数据、状态或输出的实际变化": "轻任务零重型备份零研发门禁，难撤销操作逐条可追溯",
+      "修改理由": "落地处理无需开发任务极简生命周期",
+      "对应验收条件": "AC-06",
+      "测试证据": "tests/unit/test_theme2_routing_and_lifecycle.py::test_abort_resume_and_manual_close_and_light_task 通过"
+    },
+    {
+      "文件": "src/workflow_loop/engine/state_machine.py",
+      "代码位置（最终文件）": "L1-L347",
+      "实际修改的代码逻辑": "委托 rollback.guard_from_scratch_clean 执行全目录清场守卫，并在 advance_next 中自动拦截活跃 role.spiker.verify 派单转交 verify_active_spike_ticket 核验",
+      "数据、状态或输出的实际变化": "状态机完整承接隔离穿刺派单验证与老仓全目录清场，文件保持 347 行高内聚",
+      "修改理由": "保持 state_machine 低于 400 行红线并无缝衔接隔离穿刺核验与全目录清场",
+      "对应验收条件": "AC-03",
+      "测试证据": "tests/unit/test_e2e_cli_full_loop.py 全部 3 条测试通过"
+    },
+    {
+      "文件": "src/workflow_loop/engine/dispatcher.py",
+      "代码位置（最终文件）": "L1-L123",
+      "实际修改的代码逻辑": "实现派活单一次性 ticket_id、before_tree_digest、prompt_sha256 记账，以及 _append_retry_error_section 在重派新子 AI 时自动将上一轮 errors/*.log 路径与逐项修复指令写入新派活单正文",
+      "数据、状态或输出的实际变化": "重派新子 AI 可直接从派活单看到上一轮报错日志路径并同步更新 prompt_sha256，杜绝盲目重复踩坑",
+      "修改理由": "遵循技06 单文件 ≤400 行与单函数 ≤50 行红线拆分",
+      "对应验收条件": "AC-01、AC-03",
+      "测试证据": "tests/unit/test_theme4_impl_hooks_and_repair.py::test_wait_fix_attaches_error_log_on_redispatch_and_breaks_at_three_retries 通过"
+    },
+    {
+      "文件": "src/workflow_loop/interfaces/cli/__init__.py",
+      "代码位置（最终文件）": "L1-L3",
+      "实际修改的代码逻辑": "建立 L5 CLI 子包初始化模块",
+      "数据、状态或输出的实际变化": "组织命令行入口与格式化器子包",
+      "修改理由": "Python 包结构必需初始化文件",
+      "对应验收条件": "AC-01",
+      "测试证据": "uv run lint-imports 通过"
+    },
+    {
+      "文件": "src/workflow_loop/interfaces/cli/formatters.py",
+      "代码位置（最终文件）": "L1-L92",
+      "实际修改的代码逻辑": "补充 Python 版本、平台、穿刺编号、预览哈希与补齐锚点数等直白中文标签",
+      "数据、状态或输出的实际变化": "全部新增维护与穿刺命令在非 JSON 模式下均以直白中文要点呈现",
+      "修改理由": "保持全量 CLI 命令人类可读输出体验一致无原始字典泄漏",
+      "对应验收条件": "AC-01",
+      "测试证据": "tests/unit/test_e2e_cli_full_loop.py 全部 3 条测试通过"
+    },
+    {
+      "文件": "src/workflow_loop/interfaces/cli/main.py",
+      "代码位置（最终文件）": "L1-L389",
+      "实际修改的代码逻辑": "新增 parse_cli_args 按 -- 切分尾参彻底解决带短横线子命令参数解析冲突，接入 maintain repair-links / set-test-entry 与 next --spike-id / --rerun-spike",
+      "数据、状态或输出的实际变化": "守住 7 组精简顶层命令同时完整支持锚点修复、测试入口配置、穿刺派单与历史穿刺重跑",
+      "修改理由": "第二轮对抗性审查补齐全部维护与穿刺 CLI 入口并根治 argparse 处理 -m/-c 子命令参数冲突",
+      "对应验收条件": "AC-01、AC-03、AC-06",
+      "测试证据": "tests/unit/test_e2e_cli_full_loop.py 全部 3 条测试通过"
+    },
+    {
+      "文件": "src/workflow_loop/engine/design_flow.py",
+      "代码位置（最终文件）": "L1-L360",
+      "实际修改的代码逻辑": "实现 init_design/spec/ac 阶段自动推进、verify_gate_preconditions 强前置守卫，并统一接入 record_wait_fix_failure 3 次同错熔断、clear_wait_fix_error 与重派自动附带 errors/*.log 路径",
+      "数据、状态或输出的实际变化": "设计、老仓摸底、复现与定标失败自动记录错误日志、重派透传路径且同错 3 次自动停机交人",
+      "修改理由": "拆分上游阶段驱动逻辑保持单文件低于 400 行并彻底接通上游设计校验与只读派单链路",
+      "对应验收条件": "AC-03",
+      "测试证据": "tests/unit/test_theme4_impl_hooks_and_repair.py::test_wait_fix_attaches_error_log_on_redispatch_and_breaks_at_three_retries 与 tests/unit/test_e2e_cli_full_loop.py::test_e2e_cli_from_scratch_full_pipeline_to_done 通过"
+    }
+  ],
+  "开发检查记录": [
+    {
+      "检查命令或方法": "uv run ruff format --check . && uv run ruff check . && uv run python tests/arch/check_code_hygiene.py && uv run mypy --strict src/ && uv run lint-imports && uv run vulture src tests && uv run python tests/prompt_evals/prompt_lint.py",
+      "检查范围": "全仓 71 个五层源码文件、5 份内置标准规范与全套 7 项静态和架构门禁。",
+      "实际反馈": "全部退出码 0：168 文件格式化通过，ruff 0 错，hygiene 0 违规，mypy(71 文件 0 错)，lint-imports(71 文件 204 依赖 KEPT)，vulture 0 死代码，prompt_lint(5 standards verified)。",
+      "是否需要继续修改": "否"
+    },
+    {
+      "检查命令或方法": "uv run pytest -v && ./scripts/test_all.sh",
+      "检查范围": "全仓 58 项测试（含 3 条纯 CLI 端到端全链路与维护能力测试）。",
+      "实际反馈": "退出码 0：58 passed in 1.95s，0 skipped，0 warnings，./scripts/test_all.sh 58 passed。",
+      "是否需要继续修改": "否"
+    }
+  ],
+  "核对结论": [],
+  "预期产品结果": [
+    "用户与主控可通过统一七组命令完成只读状态查询、≤30 行交接卡跨会话续跑、十种互斥策略两步路由、防误清事务启轮、幂等关卡确认、六项预演局部失效退回、双备份中断续还作废、授权提前收工与无需开发极简任务全流程。"
+  ],
+  "实施中问题与处理": [
+    "开发期真实单测捕获同秒连续启动两轮 from_scratch 导致 run_id 碰撞复用到旧作废目录，已在 state_machine.py 与 light_task.py 为 run_id 增加 4 位随机短后缀彻底消除碰撞。",
+    "代码卫生守卫 check_code_hygiene.py 与 vulture 捕获 4 布尔开关参数、51 行函数与未用枚举项，已通过强类型 RouteOptions、拆分 engine/dispatcher.py 与统一 AcceptanceMode 枚举一次性减法收拢至 0 违规。",
+    "对抗性审查焊通了 state_machine 全链路编排与 CLI 全部参数缺口，并补齐纯 CLI 端到端全链路测试。",
+    "补齐全目录清场守卫、parse_cli_args -- 尾参无损切分与穿刺/维护 CLI 入口。"
+  ],
+  "未决问题": [
+    "暂无"
+  ],
+  "未完成状态": "状态：无",
+  "填写说明": {
+    "实施依据": {
+      "依据类型": "产品设计、验收条件、现有代码设计或穿刺结论四选一；与实施记录模板第 1 章表格的“依据类型”列一致",
+      "依据编号": "该行在表内的唯一编号，例如 JU-01；生成文档用于锚点命名",
+      "具体内容": "这条依据规定的产品行为或规则的一句话概括，取自上游文档原文；不写代码实现细节",
+      "文档位置": "指向上游文档具体章节或 AC 锚点的 Markdown 链接，例如 [AC-01](../acceptance/主题_验收计划.md#ac-01)；从本主题实施记录出发可解析；现有代码设计没有时写“暂无现有代码设计”"
+    },
+    "最低实现设计": {
+      "设计项": "模块与职责、接口与调用顺序、数据、状态与副作用、错误与边界之一（与实施模板 2.2 表一致），或本轮新增的设计主题名",
+      "已确认做法": "这个设计项本轮确定怎么做，写到能指导编码；修改产品时只写本轮新增或改变的决定",
+      "选择理由": "为什么这样划分或处理足以完成当前验收条件；不写“最佳实践”这类无依据概括",
+      "对应验收条件": "本设计支撑的 AC 编号，多个用顿号连接；取自本主题验收计划表"
+    },
+    "代码修改计划": {
+      "顺序": "从 1 开始的连续整数，表示计划执行顺序；生成文档 2.3 表按本列排序",
+      "文件": "项目内相对路径，例如 src/workflow_loop/records.py；与计划实际要改的文件一致",
+      "类、函数或配置项": "该文件内要改的具体符号名；新增位置写“新增”；取自真实代码调查，不写模块泛称",
+      "当前逻辑": "该符号现在的实际行为一句话；从零项目写“暂无现有逻辑”；必须看过真实代码后填写",
+      "计划修改内容": "一句话写清这一处增加、删除或改变什么处理逻辑，例如 表启用判定从按已填内容改为按文件存在",
+      "数据、状态或输出变化": "改完后程序或用户可检查到的具体变化，例如 空表主题门禁报“尚未填写”而非跳过",
+      "对应验收条件": "本步骤服务的 AC 编号，多个用顿号连接；取自本主题验收计划表",
+      "前置步骤": "必须先完成的本表其他行顺序号；无依赖写“无”；只写直接前置，不重复间接依赖"
+    },
+    "开发检查计划": {
+      "检查命令或方法": "实施期间将实际运行的命令或检查方法，例如 uv run python -m pytest tests/test_records.py -q；不写正式测试结论",
+      "检查范围": "这条检查覆盖哪些代码行为，例如 表启用判定三处修改后的门禁行为",
+      "预期观察结果": "运行后应当看到什么（退出码、报错文字、生成内容），看到即说明实施按预期生效；与计划修改内容逐项对应"
+    },
+    "实施动作记录": {
+      "实施顺序": "从 1 开始的连续整数，按实际执行先后登记",
+      "对应计划步骤": "本动作对应的代码修改计划“顺序”号；计划外额外文件写“额外”并在修改理由说明",
+      "文件": "实际修改的项目内相对路径",
+      "代码位置（最终文件）": "必须写最终文件起止行号 L起始行-L结束行，例如 L12-L34，单行也写 L12-L12，不能只写 L12；局部删除写“基线 L18-L31”；整文件删除写“删除整个文件”",
+      "实际执行的动作": "这一步实际增加、删除或修改了什么；写事实，不复制计划文字",
+      "当步反馈": "该步完成后的语法、静态检查或局部运行真实反馈；尚未检查时写“待检查”，不写“正式测试通过”",
+      "状态": "已完成 或 进行中；全部行完成前不能过第二道门"
+    },
+    "实际代码修改": {
+      "文件": "实际修改文件的项目内相对路径；与 git 真实差异一致，覆盖本轮全部差异文件",
+      "代码位置（最终文件）": "必须写最终文件起止行号 L起始行-L结束行，例如 L12-L34，不能只写 L12；每个不连续差异块都要被至少一行覆盖",
+      "实际修改的代码逻辑": "根据最终代码写清具体判断、调用和错误处理；不能复制“计划修改内容”代替事实",
+      "数据、状态或输出的实际变化": "根据最终代码写可检查的状态、数据、文件或输出变化",
+      "修改理由": "该文件为什么属于本轮已确认行为；计划外文件必须在这里说明理由",
+      "对应验收条件": "例如 AC-01；取自本主题验收计划表，与代码修改计划的 AC 关联一致",
+      "测试证据": "覆盖它的测试或检查，例如 tests/test_records.py::test_xxx 及实际结果；正式测试事实留给 qa 环节"
+    },
+    "开发检查记录": {
+      "检查命令或方法": "与开发检查计划一致的实际命令或方法",
+      "检查范围": "该检查实际覆盖的代码行为",
+      "实际反馈": "真实观察到的输出摘要（退出码、失败项、报错位置）；不写“正常”“符合预期”",
+      "是否需要继续修改": "是 或 否；为“是”时先回到实施动作继续处理，不能直接过门"
+    },
+    "核对结论": {
+      "核对对象": "按栏目含义填写",
+      "核对依据": "按栏目含义填写"
+    },
+    "预期产品结果": "叙述一段存一条；每条一句话到几句话，写给人看的内容",
+    "实施中问题与处理": "叙述一段存一条；每条一句话到几句话，写给人看的内容",
+    "未决问题": "叙述一段存一条；每条一句话到几句话，写给人看的内容",
+    "程序专用字段": "生成文档路径、生成文档哈希、缺陷文档哈希由程序维护，不要填写或改动；填写事实后让程序生成，已有程序值保持原样"
+  }
+}

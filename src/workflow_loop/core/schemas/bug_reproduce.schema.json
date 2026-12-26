@@ -1,0 +1,22 @@
+{
+  "type": "object",
+  "required": ["ticket_id", "bugs"],
+  "properties": {
+    "ticket_id": {"type": "string", "minLength": 4},
+    "bugs": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["bug_id", "reproduce_steps", "observed_evidence", "root_cause", "needs_product_rule_change"],
+        "properties": {
+          "bug_id": {"type": "string", "minLength": 3},
+          "reproduce_steps": {"type": "string", "minLength": 4},
+          "observed_evidence": {"type": "string", "minLength": 4},
+          "root_cause": {"type": "string", "minLength": 4},
+          "needs_product_rule_change": {"type": "boolean"}
+        }
+      }
+    }
+  }
+}

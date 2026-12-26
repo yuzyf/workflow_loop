@@ -1,0 +1,164 @@
+{
+  "表版本": "4",
+  "工作流编号": "2026-12-25-0254-from_scratch",
+  "验收主题": "v2.0 双层设计校验 流程图核验与定标",
+  "生成文档哈希": "dbd1bc17197dfdc3783a975db8d0d1c7e63d7ca48a9ee29a9af148634d097f90",
+  "生成文档路径": "qa/v2_0_双层设计校验_流程图核验与定标_测试计划.md",
+  "测试项": [
+    {
+      "测试项编号": "TC-01",
+      "直白测试名称": "合规多页流程图与降级模板及异常图五类缺陷一次列全",
+      "前置测试项": "无",
+      "测试方式": "自动化测试",
+      "产品入口": "workflow next 流程图校验与无插件降级模板生成入口",
+      "代码入口": "src/workflow_loop/domains/spec_checker/drawio_checker.py::check_drawio_file",
+      "测试入口": "tests/qa/test_qa_theme3.py::test_t3_tc01_drawio_five_checks_and_template",
+      "准备数据": "准备模板生成的多页合规 .drawio、本仓真实 9 页总图及同时含悬空边/孤立点/重叠框/禁词/缺必现词的异常图",
+      "执行动作": "分别对合规模板图与异常图（配 flow_rules.json）执行五项确定性检查",
+      "观察位置": "检查 CheckReport.passed 与错误码集合及页码节点定位",
+      "预期结果": "降级模板生成的合法 .drawio 一次通过全部五项校验；异常样本在单次输出中同时列出悬空边、孤立节点、重叠框、废弃术语与缺必现词全部 5 类缺陷无一遗漏",
+      "不通过表现": "合规模板图误报失败，或异常图首错即停遗漏任一缺陷类型",
+      "证据要求": "pytest-junitxml 结构化测试报告、退出码 0 与精确命中目标 nodeid",
+      "对应验收条件": "AC-01",
+      "命令参数数组": "[\".venv/bin/python\", \"-m\", \"pytest\", \"tests/qa/test_qa_theme3.py::test_t3_tc01_drawio_five_checks_and_template\"]",
+      "工作目录": "",
+      "超时秒数": 600,
+      "报告适配器": "pytest-junitxml",
+      "正式目标名称": "tests/qa/test_qa_theme3.py::test_t3_tc01_drawio_five_checks_and_template"
+    },
+    {
+      "测试项编号": "TC-02",
+      "直白测试名称": "产品文档禁混代码双层链接显式锚点与两段保真检查",
+      "前置测试项": "无",
+      "测试方式": "自动化测试",
+      "产品入口": "workflow next 双层设计文档校验入口",
+      "代码入口": "src/workflow_loop/domains/spec_checker/link_checker.py::check_spec_links_and_coverage",
+      "测试入口": "tests/qa/test_qa_theme3.py::test_t3_tc02_product_boundary_links_and_fidelity",
+      "准备数据": "构造合规双层 spec 目录与混入源码路径/函数调用、断链、缺失显式 HTML id 及残留待实现词的反例文档",
+      "执行动作": "依次调用产品边界检查、双层链接与覆盖检查，以及设计期与终验同步期两段保真检查",
+      "观察位置": "检查各 CheckReport 的通过状态、错误码、文件与精确行号",
+      "预期结果": "合规双层文档全部通过且设计期不误报未来源码；混入代码定位的产品文档精准报行号拦停；失效链接、断锚点与终态残留待实现词及不存在源码路径一次全部列出",
+      "不通过表现": "产品文档代码泄露漏拦、失效链接或断锚点漏报，或设计期误拦未来源码路径",
+      "证据要求": "pytest-junitxml 结构化测试报告、退出码 0 与精确命中目标 nodeid",
+      "对应验收条件": "AC-02",
+      "命令参数数组": "[\".venv/bin/python\", \"-m\", \"pytest\", \"tests/qa/test_qa_theme3.py::test_t3_tc02_product_boundary_links_and_fidelity\"]",
+      "工作目录": "",
+      "超时秒数": 600,
+      "报告适配器": "pytest-junitxml",
+      "正式目标名称": "tests/qa/test_qa_theme3.py::test_t3_tc02_product_boundary_links_and_fidelity"
+    },
+    {
+      "测试项编号": "TC-03",
+      "直白测试名称": "隔离实验目录洁净度与只读挑刺防造假零改仓核验",
+      "前置测试项": "无",
+      "测试方式": "自动化测试",
+      "产品入口": "workflow next 穿刺洁净度与设计挑刺验收入口",
+      "代码入口": "src/workflow_loop/domains/ledger/acceptance.py::verify_spec_challenge",
+      "测试入口": "tests/qa/test_qa_theme3.py::test_t3_tc03_spike_hygiene_and_readonly_challenge",
+      "准备数据": "构造干净及含 .env/日志的隔离实验目录，以及合法、假编号、带阻断项、改仓四类 spec_challenge.json 样本",
+      "执行动作": "分别执行 check_spike_hygiene 与 verify_spec_challenge",
+      "观察位置": "检查洁净度错误码与违禁文件名，以及四类挑刺样本的通过状态与错误码",
+      "预期结果": "干净实验目录通过、含 .env/日志精准指明违禁文件拦停；仅编号匹配、阻断项为零且目录指纹零变动时放行，假编号、带阻断项或挑刺期间改任意文件当场拒收",
+      "不通过表现": "放行含密钥日志的脏实验目录，或未拦住假编号、阻断项与只读挑刺改仓",
+      "证据要求": "pytest-junitxml 结构化测试报告、退出码 0 与精确命中目标 nodeid",
+      "对应验收条件": "AC-03",
+      "命令参数数组": "[\".venv/bin/python\", \"-m\", \"pytest\", \"tests/qa/test_qa_theme3.py::test_t3_tc03_spike_hygiene_and_readonly_challenge\"]",
+      "工作目录": "",
+      "超时秒数": 600,
+      "报告适配器": "pytest-junitxml",
+      "正式目标名称": "tests/qa/test_qa_theme3.py::test_t3_tc03_spike_hygiene_and_readonly_challenge"
+    },
+    {
+      "测试项编号": "TC-04",
+      "直白测试名称": "验收标准五类违规反例一次列全与多缺陷独立编号隔离",
+      "前置测试项": "TC-03",
+      "测试方式": "自动化测试",
+      "产品入口": "workflow next 验收标准定稿校验入口",
+      "代码入口": "src/workflow_loop/domains/ledger/acceptance.py::verify_acceptance_criteria",
+      "测试入口": "tests/qa/test_qa_theme3.py::test_t3_tc04_ac_five_violations_and_multibug",
+      "准备数据": "准备带显式 r-1/r-2 锚点的功能文档、合规多缺陷 AC 样本及集中触发五类违规的反例 acceptance.json",
+      "执行动作": "分别对合规多缺陷样本、改仓样本与五类违规样本运行 verify_acceptance_criteria",
+      "观察位置": "检查返回错误码集合是否同时覆盖空话、无人工步骤、断锚点、漏规则覆盖、漏缺陷编号及改仓拦截",
+      "预期结果": "合规多缺陷 AC 校验编号与零改仓通过；五类违规反例在一次报告中全部列出无一遗漏，改仓当场拦截",
+      "不通过表现": "漏拦模糊空话、无步骤人工项、断锚点、漏规则或漏缺陷编号，或未校验只读零改仓",
+      "证据要求": "pytest-junitxml 结构化测试报告、退出码 0 与精确命中目标 nodeid",
+      "对应验收条件": "AC-04",
+      "命令参数数组": "[\".venv/bin/python\", \"-m\", \"pytest\", \"tests/qa/test_qa_theme3.py::test_t3_tc04_ac_five_violations_and_multibug\"]",
+      "工作目录": "",
+      "超时秒数": 600,
+      "报告适配器": "pytest-junitxml",
+      "正式目标名称": "tests/qa/test_qa_theme3.py::test_t3_tc04_ac_five_violations_and_multibug"
+    },
+    {
+      "测试项编号": "TC-05",
+      "直白测试名称": "停车二硬锁永久继承首次写码基线与三至六文件拆块",
+      "前置测试项": "TC-04",
+      "测试方式": "自动化测试",
+      "产品入口": "workflow confirm --gate ac 停车二确认入口",
+      "代码入口": "src/workflow_loop/domains/ledger/acceptance.py::plan_implementation_slices",
+      "测试入口": "tests/qa/test_qa_theme3.py::test_t3_tc05_stop2_hardlock_baseline_and_slicing",
+      "准备数据": "准备已完成停车一的隔离轮次、2 文件小改动清单、10 文件大改动清单及退回重进场景",
+      "执行动作": "测试小改动拆单、大任务拆单与覆盖校验，执行停车二确认后退回再重新确认停车二",
+      "观察位置": "检查 hard_locked_paths、首次 impl_entry_baseline 内容不变性以及 tasks.json 切片文件数与 AC 覆盖率",
+      "预期结果": "小改动直生单块 S01，10 文件大任务拆为每块 3-6 文件且 100% 覆盖全部 AC；停车二硬锁产品文档与 acceptance.json，拍下首次写码前不可变基线且退回重进永久继承不被覆盖",
+      "不通过表现": "大任务切片超出 3-6 文件范围、遗漏 AC 覆盖、未硬锁产品文档或退回重进覆盖掉首次基线",
+      "证据要求": "pytest-junitxml 结构化测试报告、退出码 0 与精确命中目标 nodeid",
+      "对应验收条件": "AC-05",
+      "命令参数数组": "[\".venv/bin/python\", \"-m\", \"pytest\", \"tests/qa/test_qa_theme3.py::test_t3_tc05_stop2_hardlock_baseline_and_slicing\"]",
+      "工作目录": "",
+      "超时秒数": 600,
+      "报告适配器": "pytest-junitxml",
+      "正式目标名称": "tests/qa/test_qa_theme3.py::test_t3_tc05_stop2_hardlock_baseline_and_slicing"
+    }
+  ],
+  "核对结论": [
+    {
+      "核对对象": "项目统一全量测试入口与穿刺关联",
+      "核对依据": "已核对 .workflow_loop/project.json 中 test_entry（macOS/Linux 为 scripts/test_all.sh，Windows 为 .venv\\Scripts\\pytest.exe）就绪；本阶段不运行全量入口，留待最终全量回归执行。"
+    }
+  ],
+  "测试范围说明": [
+    "覆盖主题 3（v2.0 双层设计校验 流程图核验与定标）全部 5 条验收标准 AC-01 至 AC-05，全部采用自动化测试验证。"
+  ],
+  "测试条件要求": [
+    "纯 Python 标准库 XML 解析器与隔离临时项目目录，零外部网络或插件依赖即可稳定复现全部正反例。"
+  ],
+  "未决测试条件": [
+    "暂无"
+  ],
+  "针对性回归范围": [
+    "重点验证降级模板生成器修复 ET.SubElement parent 参数冲突后与五项校验器端到端兼容，其余回归交由全量回归处理。"
+  ],
+  "填写说明": {
+    "测试项": {
+      "测试项编号": "主题内唯一，例如 TC-01；生成文档锚点和追踪表引用该编号",
+      "直白测试名称": "一句话说明测什么行为，读者不看代码也能懂，例如 空表主题门禁报尚未填写不退回文档模式",
+      "前置测试项": "本主题内必须先通过的直接 TC 编号；无依赖写“无”；不重复间接依赖",
+      "测试方式": "自动化测试、人工验收或 自动化测试 + 人工验收 三选一；能自动化判断的内容不能为省事写纯人工",
+      "产品入口": "用户或调用方实际使用的入口，例如 workflow gate impl 命令；取自产品设计使用过程",
+      "代码入口": "项目相对文件::可定位标识，例如 src/workflow_loop/stages/stages.py::ImplStage.discussion_validate；不接受目录或模块泛称",
+      "测试入口": "tests/文件::测试函数；测试文件可以尚未创建，但路径和目标必须明确；本列只进入生成的测试计划文档，不是登记入口，登记入口取“正式目标名称”列；人工验收行可留空",
+      "准备数据": "执行前要建立的具体数据和状态，例如 建一张空 impl_record 表；取自执行动作需要的前提",
+      "执行动作": "通过产品入口执行的具体动作一句话；与验收条件“触发动作”语义一致但写到可执行粒度",
+      "观察位置": "检查返回值、状态文件、生成文档或输出的具体位置；与验收条件“可检查结果”对应",
+      "预期结果": "必须出现的具体值、数量、存在性或状态；与验收条件“通过标准”逐项一致，不新增标准",
+      "不通过表现": "出现哪些缺失、错误值或错误状态即失败；与预期结果对应",
+      "证据要求": "需要保存的结构化报告和可复核事实，例如 pytest junitxml 报告与退出码",
+      "对应验收条件": "本测试项主要服务的 AC 编号；一个测试项只对应一条主要验收条件",
+      "命令参数数组": "JSON 数组，例如 [\"pytest\", \"tests/test_a.py\"]；人工验收行留空",
+      "工作目录": "项目内相对路径；留空表示项目根",
+      "超时秒数": "整数，例如 600；人工验收行留空",
+      "报告适配器": "pytest-junitxml 或 vitest-junit；人工验收行留空",
+      "正式目标名称": "本列是登记入口的唯一来源：必须写成 项目相对路径::报告里的目标名，与报告适配器输出的目标名逐字一致，例如 tests/test_records.py::test_table_rejects_bad_entry（pytest 写 nodeid，vitest 写 测试文件路径::测试标题）。只写测试标题不带路径会被登记拒绝。一个测试项覆盖多个测试函数时，把多个入口写成 JSON 数组，例如 [\"tests/a.test.ts::读取返回 15 组\",\"tests/a.test.ts::升级文案存在\"]；同行“测试入口”列填了也不参与登记。人工验收行留空"
+    },
+    "核对结论": {
+      "核对对象": "按栏目含义填写",
+      "核对依据": "按栏目含义填写"
+    },
+    "测试范围说明": "叙述一段存一条；每条一句话到几句话，写给人看的内容",
+    "测试条件要求": "叙述一段存一条；每条一句话到几句话，写给人看的内容",
+    "未决测试条件": "叙述一段存一条；每条一句话到几句话，写给人看的内容",
+    "针对性回归范围": "叙述一段存一条；每条一句话到几句话，写给人看的内容",
+    "程序专用字段": "生成文档路径、生成文档哈希、缺陷文档哈希由程序维护，不要填写或改动；填写事实后让程序生成，已有程序值保持原样"
+  }
+}

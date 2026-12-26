@@ -1,0 +1,12 @@
+{
+  "fields": {
+    "生成文档哈希": "302452467d2ec41538ab045de32dc2846f3c54e0b49cd358d1306c8b3c8e2210",
+    "生成文档路径": "acceptance/v2_0_分块实施_门禁审查与有界返修_验收结果.md",
+    "缺陷文档哈希": {}
+  },
+  "documents": {
+    "acceptance/v2_0_分块实施_门禁审查与有界返修_验收结果.md": {
+      "body_hash": "5b59fbee58e73e063c022e2d10cfa3366dd80f564c13025a9df8e7fa5df15f1a"
+    }
+  }
+}

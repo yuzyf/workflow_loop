@@ -1,0 +1,165 @@
+{
+  "表版本": "4",
+  "工作流编号": "2026-12-25-0254-from_scratch",
+  "验收主题": "v2.0 分块实施 门禁审查与有界返修",
+  "生成文档哈希": "febcebdeca0c2749727b8be928199916d9e5d487b16fdddebd2da2f2673ea3ff",
+  "生成文档路径": "qa/v2_0_分块实施_门禁审查与有界返修_测试计划.md",
+  "测试项": [
+    {
+      "测试项编号": "TC-01",
+      "直白测试名称": "分块派单注规范写前三步校验与老码合法复用出口",
+      "前置测试项": "无",
+      "测试方式": "自动化测试",
+      "产品入口": "workflow next 分块派单与实施计划核验入口",
+      "代码入口": "src/workflow_loop/domains/ledger/impl_gate.py::verify_impl_plan",
+      "测试入口": "tests/qa/test_qa_theme4.py::test_t4_tc01_dispatch_impl_plan_and_reuse",
+      "准备数据": "在已过停车二的临时轮次中准备合规写前计划、含 reuse_existing 计划及缺少复用清单/双方案比选的违规计划",
+      "执行动作": "调用 issue_subagent_work_order 生成派活单，并对合规、复用与缺项计划分别执行 verify_impl_plan",
+      "观察位置": "检查派活单正文是否含内置规范与一次性 ticket_id、限短 DispatchTicket 字段以及三类计划的校验结果",
+      "预期结果": "派活单自动注入内置规范与一次性编号且回执简洁；合规计划与标注 reuse_existing 的合法复用计划均通过，缺少复用清单或双方案比选当场拦停",
+      "不通过表现": "派活单漏注规范或编号、缺写前三步被放行或合法老码复用被错误拒绝",
+      "证据要求": "pytest-junitxml 结构化测试报告、退出码 0 与精确命中目标 nodeid",
+      "对应验收条件": "AC-01",
+      "命令参数数组": "[\".venv/bin/python\", \"-m\", \"pytest\", \"tests/qa/test_qa_theme4.py::test_t4_tc01_dispatch_impl_plan_and_reuse\"]",
+      "工作目录": "",
+      "超时秒数": 600,
+      "报告适配器": "pytest-junitxml",
+      "正式目标名称": "tests/qa/test_qa_theme4.py::test_t4_tc01_dispatch_impl_plan_and_reuse"
+    },
+    {
+      "测试项编号": "TC-02",
+      "直白测试名称": "三宿主原生钩子物理墙防死锁与无痕切片快照零提交",
+      "前置测试项": "TC-01",
+      "测试方式": "自动化测试",
+      "产品入口": "workflow _hook pre-tool / stop 与切片快照入口",
+      "代码入口": "src/workflow_loop/interfaces/cli/hook_cmd.py::handle_stop_hook",
+      "测试入口": "tests/qa/test_qa_theme4.py::test_t4_tc02_three_host_hooks_and_checkpoints",
+      "准备数据": "准备无活跃轮、停车点、自动实施段、QA 补测段四类状态及 Antigravity/Claude Code/Codex 三宿主输入",
+      "执行动作": "保存切片内部快照并核对 git 提交无新增；依次调用三宿主 PreToolUse 与 Stop 钩子（含 continuationActive 与连续重入）",
+      "观察位置": "检查 checkpoints 快照目录、各宿主 exit_code 与 stdout JSON 决策字段、重入上限放行结果及放行白名单状态",
+      "预期结果": "切片快照仅写内部 checkpoints 目录且零 git commit；写码拦硬锁、补测拦产品源码（Antigravity 返回 exit 0 + decision=deny，Claude Code/Codex 返回 exit 2）；绿灯段拦早停且触 continuationActive 或重入上限即放行防死锁；无活跃轮/轻任务/停车点百分百放行",
+      "不通过表现": "切片产生私自 git commit、三宿主协议返回格式错误、钩子在停车点误拦或未防死循环",
+      "证据要求": "pytest-junitxml 结构化测试报告、退出码 0 与精确命中目标 nodeid",
+      "对应验收条件": "AC-02",
+      "命令参数数组": "[\".venv/bin/python\", \"-m\", \"pytest\", \"tests/qa/test_qa_theme4.py::test_t4_tc02_three_host_hooks_and_checkpoints\"]",
+      "工作目录": "",
+      "超时秒数": 600,
+      "报告适配器": "pytest-junitxml",
+      "正式目标名称": "tests/qa/test_qa_theme4.py::test_t4_tc02_three_host_hooks_and_checkpoints"
+    },
+    {
+      "测试项编号": "TC-03",
+      "直白测试名称": "对照基线自动采集真实改动硬锁拦截与八项门禁串联",
+      "前置测试项": "TC-01",
+      "测试方式": "自动化测试",
+      "产品入口": "workflow next 改动采集与自动质量门禁入口",
+      "代码入口": "src/workflow_loop/domains/ledger/impl_gate.py::run_quality_gates",
+      "测试入口": "tests/qa/test_qa_theme4.py::test_t4_tc03_machine_diff_and_eight_gates",
+      "准备数据": "在已拍 impl_entry_baseline 的临时项目中新增源码与临时缓存，并构造全绿与含 mypy 失败两套门禁执行结果",
+      "执行动作": "调用 collect_changes 采集真实改动并测试硬锁越权反例，随后调用 run_quality_gates 分别运行全绿与失败场景",
+      "观察位置": "检查 changes.json 排除缓存与准确 code_digest、硬锁越权报错以及八项门禁全部诊断输出",
+      "预期结果": "changes.json 自动采集真实新增修改并排除 .workflow_loop 缓存，碰硬锁文件立即报 HARD_LOCK_VIOLATED；八项门禁全绿返回通过，违规样本准确列出失败门禁并阻断进入代码审查",
+      "不通过表现": "改动漏采或混入缓存、硬锁越权未拦或门禁失败未阻断进入审查",
+      "证据要求": "pytest-junitxml 结构化测试报告、退出码 0 与精确命中目标 nodeid",
+      "对应验收条件": "AC-03",
+      "命令参数数组": "[\".venv/bin/python\", \"-m\", \"pytest\", \"tests/qa/test_qa_theme4.py::test_t4_tc03_machine_diff_and_eight_gates\"]",
+      "工作目录": "",
+      "超时秒数": 600,
+      "报告适配器": "pytest-junitxml",
+      "正式目标名称": "tests/qa/test_qa_theme4.py::test_t4_tc03_machine_diff_and_eight_gates"
+    },
+    {
+      "测试项编号": "TC-04",
+      "直白测试名称": "只读代码审查双验编号指纹零阻断与零改仓防造假",
+      "前置测试项": "TC-03",
+      "测试方式": "自动化测试",
+      "产品入口": "workflow next 只读代码审查验收入口",
+      "代码入口": "src/workflow_loop/domains/ledger/impl_gate.py::verify_code_review",
+      "测试入口": "tests/qa/test_qa_theme4.py::test_t4_tc04_readonly_review_double_verify",
+      "准备数据": "构造匹配、假编号、过期代码指纹、带阻断项及审查期间改仓五类 review.json 样本",
+      "执行动作": "依次调用 verify_code_review 核对五类样本",
+      "观察位置": "检查每类样本的 CheckReport.passed 与具体错误码",
+      "预期结果": "仅当领活编号与最新 code_digest 双匹配、阻断问题为零且目录指纹零变动时放行；假编号、旧指纹、带阻断项或审查私改任意文件均当场作废拦截",
+      "不通过表现": "假编号、改代码后的旧审查、带阻断项或审查期间偷改文件被放行",
+      "证据要求": "pytest-junitxml 结构化测试报告、退出码 0 与精确命中目标 nodeid",
+      "对应验收条件": "AC-04",
+      "命令参数数组": "[\".venv/bin/python\", \"-m\", \"pytest\", \"tests/qa/test_qa_theme4.py::test_t4_tc04_readonly_review_double_verify\"]",
+      "工作目录": "",
+      "超时秒数": 600,
+      "报告适配器": "pytest-junitxml",
+      "正式目标名称": "tests/qa/test_qa_theme4.py::test_t4_tc04_readonly_review_double_verify"
+    },
+    {
+      "测试项编号": "TC-05",
+      "直白测试名称": "错因三路分流缺环境恢复与同错三次无进展两轮熔断",
+      "前置测试项": "TC-03",
+      "测试方式": "自动化测试",
+      "产品入口": "workflow next 自动返修分流与 --resume 恢复入口",
+      "代码入口": "src/workflow_loop/engine/repair.py::decide_repair_transition",
+      "测试入口": "tests/qa/test_qa_theme4.py::test_t4_tc05_abc_repair_and_circuit_breaker",
+      "准备数据": "在活跃临时轮次中准备 A 类缺环境报错、C 类硬锁违规、同错连续 3 次 B 类报错及同代码指纹连 2 轮无进展 B 类报错",
+      "执行动作": "依次执行 classify_failure、decide_repair_transition 与 resume_from_wait",
+      "观察位置": "检查分类结果、waiting_env/handover 状态、返修计数、落盘 logs/error-*.log 文件及三轮历史记录",
+      "预期结果": "A 类停 waiting_env 不扣次数且 --resume 原地恢复；C 类即时转 handover；B 类将原始报错写盘并在同错满 3 次或连 2 轮无进展时立刻熔断转 handover 并完整保留历史记录与报错路径",
+      "不通过表现": "错因分类错误、A 类误扣返修次数、B 类未落盘报错或超限未熔断引发死循环",
+      "证据要求": "pytest-junitxml 结构化测试报告、退出码 0 与精确命中目标 nodeid",
+      "对应验收条件": "AC-05",
+      "命令参数数组": "[\".venv/bin/python\", \"-m\", \"pytest\", \"tests/qa/test_qa_theme4.py::test_t4_tc05_abc_repair_and_circuit_breaker\"]",
+      "工作目录": "",
+      "超时秒数": 600,
+      "报告适配器": "pytest-junitxml",
+      "正式目标名称": "tests/qa/test_qa_theme4.py::test_t4_tc05_abc_repair_and_circuit_breaker"
+    }
+  ],
+  "核对结论": [
+    {
+      "核对对象": "项目统一全量测试入口与穿刺关联",
+      "核对依据": "已核对 .workflow_loop/project.json 中 test_entry（macOS/Linux 为 scripts/test_all.sh，Windows 为 .venv\\Scripts\\pytest.exe）就绪；本阶段不运行全量入口，留待最终全量回归执行。"
+    }
+  ],
+  "测试范围说明": [
+    "覆盖主题 4（v2.0 分块实施 门禁审查与有界返修）全部 5 条验收标准 AC-01 至 AC-05，全部采用自动化测试验证。",
+    "涵盖 SP-001 三宿主 Hooks 物理墙防死锁契约与 SP-002 八项自动质量门禁串联校验。"
+  ],
+  "测试条件要求": [
+    "使用隔离临时项目与受控进程替身及真实 InPlaceBaselineVcs 验证派单、无痕快照、钩子防死锁、审查双验与熔断上限。"
+  ],
+  "未决测试条件": [
+    "暂无"
+  ],
+  "针对性回归范围": [
+    "核对主题 4 依赖主题 1/2/3 的派单与硬锁集成，其余跨主题联动交由最终全量回归统一检查。"
+  ],
+  "填写说明": {
+    "测试项": {
+      "测试项编号": "主题内唯一，例如 TC-01；生成文档锚点和追踪表引用该编号",
+      "直白测试名称": "一句话说明测什么行为，读者不看代码也能懂，例如 空表主题门禁报尚未填写不退回文档模式",
+      "前置测试项": "本主题内必须先通过的直接 TC 编号；无依赖写“无”；不重复间接依赖",
+      "测试方式": "自动化测试、人工验收或 自动化测试 + 人工验收 三选一；能自动化判断的内容不能为省事写纯人工",
+      "产品入口": "用户或调用方实际使用的入口，例如 workflow gate impl 命令；取自产品设计使用过程",
+      "代码入口": "项目相对文件::可定位标识，例如 src/workflow_loop/stages/stages.py::ImplStage.discussion_validate；不接受目录或模块泛称",
+      "测试入口": "tests/文件::测试函数；测试文件可以尚未创建，但路径和目标必须明确；本列只进入生成的测试计划文档，不是登记入口，登记入口取“正式目标名称”列；人工验收行可留空",
+      "准备数据": "执行前要建立的具体数据和状态，例如 建一张空 impl_record 表；取自执行动作需要的前提",
+      "执行动作": "通过产品入口执行的具体动作一句话；与验收条件“触发动作”语义一致但写到可执行粒度",
+      "观察位置": "检查返回值、状态文件、生成文档或输出的具体位置；与验收条件“可检查结果”对应",
+      "预期结果": "必须出现的具体值、数量、存在性或状态；与验收条件“通过标准”逐项一致，不新增标准",
+      "不通过表现": "出现哪些缺失、错误值或错误状态即失败；与预期结果对应",
+      "证据要求": "需要保存的结构化报告和可复核事实，例如 pytest junitxml 报告与退出码",
+      "对应验收条件": "本测试项主要服务的 AC 编号；一个测试项只对应一条主要验收条件",
+      "命令参数数组": "JSON 数组，例如 [\"pytest\", \"tests/test_a.py\"]；人工验收行留空",
+      "工作目录": "项目内相对路径；留空表示项目根",
+      "超时秒数": "整数，例如 600；人工验收行留空",
+      "报告适配器": "pytest-junitxml 或 vitest-junit；人工验收行留空",
+      "正式目标名称": "本列是登记入口的唯一来源：必须写成 项目相对路径::报告里的目标名，与报告适配器输出的目标名逐字一致，例如 tests/test_records.py::test_table_rejects_bad_entry（pytest 写 nodeid，vitest 写 测试文件路径::测试标题）。只写测试标题不带路径会被登记拒绝。一个测试项覆盖多个测试函数时，把多个入口写成 JSON 数组，例如 [\"tests/a.test.ts::读取返回 15 组\",\"tests/a.test.ts::升级文案存在\"]；同行“测试入口”列填了也不参与登记。人工验收行留空"
+    },
+    "核对结论": {
+      "核对对象": "按栏目含义填写",
+      "核对依据": "按栏目含义填写"
+    },
+    "测试范围说明": "叙述一段存一条；每条一句话到几句话，写给人看的内容",
+    "测试条件要求": "叙述一段存一条；每条一句话到几句话，写给人看的内容",
+    "未决测试条件": "叙述一段存一条；每条一句话到几句话，写给人看的内容",
+    "针对性回归范围": "叙述一段存一条；每条一句话到几句话，写给人看的内容",
+    "程序专用字段": "生成文档路径、生成文档哈希、缺陷文档哈希由程序维护，不要填写或改动；填写事实后让程序生成，已有程序值保持原样"
+  }
+}

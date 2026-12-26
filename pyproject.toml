@@ -1,42 +1,94 @@
 [project]
 name = "workflow-loop"
-version = "0.4.1"
-description = "为 AI 驱动的软件开发提供有状态、可验证、可回退的工作流管理。"
+version = "2.0.0"
+description = "Multi-agent stateful workflow manager with deterministic gates, draw.io spec verification, and real test evidence."
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "yuzyf" }]
-dependencies = ["markdown-it-py>=4.0", "packaging>=24.0"]
+dependencies = ["packaging>=24.0"]
 
 [project.scripts]
-workflow = "workflow_loop.cli:main"
-
-[project.optional-dependencies]
-dev = ["build>=1.2", "pytest>=7.0", "PyYAML>=6.0"]
+workflow = "workflow_loop.interfaces.cli.main:main"
 
 [project.urls]
 Homepage = "https://github.com/yuzyf/workflow_loop"
 Repository = "https://github.com/yuzyf/workflow_loop"
 
 [build-system]
-requires = ["setuptools>=77.0.0", "wheel"]
-build-backend = "setuptools.build_meta"
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
 
-[tool.setuptools]
-package-dir = {"" = "src"}
-
-[tool.setuptools.packages.find]
-where = ["src"]
-
-[tool.setuptools.package-data]
-workflow_loop = ["data/**/*"]
-
-[tool.pytest.ini_options]
-testpaths = ["tests"]
-python_files = ["test_*.py"]
+[tool.hatch.build.targets.wheel]
+packages = ["src/workflow_loop"]
 
 [dependency-groups]
 dev = [
-    "pyyaml>=6.0",
+    "import-linter>=2.1",
+    "mypy>=1.14",
+    "pytest>=8.3",
+    "ruff>=0.9",
+    "vulture>=2.14",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["src", "."]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+addopts = "-q"
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+src = ["src", "tests"]
+extend-exclude = [".workflow_loop"]
+
+[tool.ruff.lint]
+select = [
+    "E",
+    "F",
+    "I",
+    "B",
+    "UP",
+    "C90",
+    "SIM",
+    "ARG",
+    "ERA",
+    "D",
+]
+ignore = [
+    "D104",
+    "D107",
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*.py" = ["D", "ARG001", "ARG002"]
+"scripts/**/*.py" = ["D"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+mypy_path = "src"
+packages = ["workflow_loop"]
+warn_unused_ignores = true
+
+[tool.importlinter]
+root_package = "workflow_loop"
+
+[[tool.importlinter.contracts]]
+name = "Five-layer unidirectional architecture"
+type = "layers"
+layers = [
+    "workflow_loop.interfaces",
+    "workflow_loop.engine",
+    "workflow_loop.domains",
+    "workflow_loop.adapters",
+    "workflow_loop.core",
 ]
