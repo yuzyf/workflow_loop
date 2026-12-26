@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import os
 import shutil
+import subprocess
+from collections.abc import Sequence
 from pathlib import Path
 from typing import cast
 
@@ -23,6 +26,9 @@ DEFAULT_IGNORED_DIRS = frozenset(
         ".pytest_cache",
         ".mypy_cache",
         ".ruff_cache",
+        ".import_linter_cache",
+        ".hypothesis",
+        ".eggs",
         ".tox",
         ".nox",
         ".cache",
@@ -36,11 +42,106 @@ DEFAULT_IGNORED_DIRS = frozenset(
         "target",
         "out",
         "coverage",
+        "htmlcov",
         ".coverage",
         ".idea",
         ".DS_Store",
+        "Thumbs.db",
+        ".eslintcache",
+        ".stylelintcache",
+        ".turbo",
+        ".parcel-cache",
+        ".vite",
+        ".gradle",
     }
 )
+
+_IGNORED_SEGMENT_SUFFIXES: tuple[str, ...] = (
+    ".egg-info",
+    ".pyc",
+    ".pyo",
+    ".pyd",
+    ".tsbuildinfo",
+    ".swp",
+    ".swo",
+    ".tmp",
+)
+
+_IGNORED_SEGMENT_PREFIXES: tuple[str, ...] = (
+    ".coverage.",
+    "cmake-build-",
+)
+
+
+def _is_ignored_segment(segment: str) -> bool:
+    return (
+        segment in DEFAULT_IGNORED_DIRS
+        or segment.endswith(_IGNORED_SEGMENT_SUFFIXES)
+        or segment.startswith(_IGNORED_SEGMENT_PREFIXES)
+    )
+
+
+def _list_git_rel_paths(root: Path) -> list[str] | None:
+    if not (root / ".git").exists():
+        return None
+    try:
+        proc = subprocess.run(
+            [
+                "git",
+                "-C",
+                str(root),
+                "ls-files",
+                "-z",
+                "--cached",
+                "--others",
+                "--exclude-standard",
+            ],
+            capture_output=True,
+            check=False,
+            timeout=15,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if proc.returncode != 0:
+        return None
+    try:
+        decoded = proc.stdout.decode("utf-8")
+    except UnicodeDecodeError:
+        return None
+    return sorted({item for item in decoded.split("\x00") if item})
+
+
+def _find_git_ignored_paths(root: Path, candidates: Sequence[str]) -> set[str]:
+    if not candidates or not (root / ".git").exists():
+        return set()
+    payload = ("\x00".join(candidates) + "\x00").encode("utf-8")
+    try:
+        proc = subprocess.run(
+            ["git", "-C", str(root), "check-ignore", "-z", "--stdin"],
+            input=payload,
+            capture_output=True,
+            check=False,
+            timeout=15,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return set()
+    if proc.returncode != 0:
+        return set()
+    try:
+        decoded = proc.stdout.decode("utf-8")
+    except UnicodeDecodeError:
+        return set()
+    return {item for item in decoded.split("\x00") if item}
+
+
+def _walk_workspace_rel_paths(root: Path) -> list[str]:
+    rel_paths: list[str] = []
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = [d for d in sorted(dirnames) if not _is_ignored_segment(d)]
+        current_dir = Path(dirpath)
+        for filename in sorted(filenames):
+            rel_paths.append((current_dir / filename).relative_to(root).as_posix())
+    return sorted(rel_paths)
 
 
 def scan_workspace_files(
@@ -49,12 +150,15 @@ def scan_workspace_files(
 ) -> dict[str, str]:
     """Scan all tracked workspace files and return sorted `{rel_path: sha256}` map."""
     root = project_root.resolve()
+    rel_paths = _list_git_rel_paths(root)
+    if rel_paths is None:
+        rel_paths = _walk_workspace_rel_paths(root)
     result: dict[str, str] = {}
-    for file_path in sorted(root.rglob("*")):
-        if not file_path.is_file() or file_path.is_symlink():
-            continue
-        rel = file_path.relative_to(root).as_posix()
+    for rel in rel_paths:
         if _is_ignored(rel, exclude_prefixes):
+            continue
+        file_path = root / rel
+        if not file_path.is_file() or file_path.is_symlink():
             continue
         result[rel] = sha256_file(file_path)
     return result
@@ -62,7 +166,7 @@ def scan_workspace_files(
 
 def _is_ignored(rel_path: str, exclude_prefixes: tuple[str, ...]) -> bool:
     parts = rel_path.split("/")
-    if any(part in DEFAULT_IGNORED_DIRS for part in parts):
+    if any(_is_ignored_segment(part) for part in parts):
         return True
     return any(rel_path == p or rel_path.startswith(f"{p.rstrip('/')}/") for p in exclude_prefixes)
 
@@ -112,6 +216,7 @@ class InPlaceBaselineVcs:
         exclude_prefixes: tuple[str, ...] = (),
     ) -> TreeDiff:
         """Compute real added, modified, and deleted paths since a saved baseline."""
+        root = project_root.resolve()
         manifest = read_json_object(baseline_dir / "manifest.json")
         base_files = {
             str(k): str(v) for k, v in cast(dict[str, object], manifest.get("files", {})).items()
@@ -119,9 +224,11 @@ class InPlaceBaselineVcs:
         filtered_base = {
             k: v for k, v in base_files.items() if not _is_ignored(k, exclude_prefixes)
         }
-        current_files = scan_workspace_files(project_root, exclude_prefixes)
+        current_files = scan_workspace_files(root, exclude_prefixes)
         added = tuple(sorted(set(current_files) - set(filtered_base)))
-        deleted = tuple(sorted(set(filtered_base) - set(current_files)))
+        missing_paths = sorted(set(filtered_base) - set(current_files))
+        git_ignored = _find_git_ignored_paths(root, missing_paths)
+        deleted = tuple(path for path in missing_paths if path not in git_ignored)
         modified = tuple(
             sorted(
                 path

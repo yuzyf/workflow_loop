@@ -1,0 +1,20 @@
+{
+  "files": [
+    {
+      "host_id": "core",
+      "rel_path": "AGENTS.md",
+      "sha256": "c20cd7c0a0f6aa3455b63c520992aabc184808ffb07a644e459d204236751e09"
+    },
+    {
+      "host_id": "antigravity",
+      "rel_path": ".agents/hooks.json",
+      "sha256": "00e399d1d7739a2d4bdd09ceab82324e58ac26ede956910b4a6a5fb1e5e6b690"
+    },
+    {
+      "host_id": "codex",
+      "rel_path": ".codex/hooks.json",
+      "sha256": "f810539e10cfc1990bfa517ec7b1802d2fb78b27bd153c082d1892010897d141"
+    }
+  ],
+  "schema_version": 2
+}

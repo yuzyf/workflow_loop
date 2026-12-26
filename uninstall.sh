@@ -19,6 +19,37 @@ Workflow Loop v${PRODUCT_VERSION} 卸载脚本（macOS / Linux）
 EOF
 }
 
+resolve_workflow_bin() {
+  if command -v workflow >/dev/null 2>&1; then
+    command -v workflow
+  elif [[ -n "${UV_TOOL_BIN_DIR:-}" && -x "${UV_TOOL_BIN_DIR}/workflow" ]]; then
+    echo "${UV_TOOL_BIN_DIR}/workflow"
+  else
+    echo "${HOME}/.local/bin/workflow"
+  fi
+}
+
+confirm_action() {
+  local prompt="$1"
+  local cancel_msg="$2"
+  if [[ "${AUTO_YES}" == "true" ]]; then
+    return 0
+  fi
+  # 通过管道执行时 stdin 为脚本正文，必须校验并从控制终端 /dev/tty 读取确认。
+  if ! (: </dev/tty) 2>/dev/null; then
+    echo "错误：无法打开交互终端（/dev/tty），无法读取确认；未做任何修改。请在交互终端运行确认，或传入 --yes 跳过确认。" >&2
+    exit 1
+  fi
+  printf "%s" "${prompt}"
+  local answer=""
+  IFS= read -r answer </dev/tty || true
+  answer="${answer%$'\r'}"
+  if [[ "${answer}" != "yes" ]]; then
+    echo "${cancel_msg}"
+    exit 0
+  fi
+}
+
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --scope)
@@ -54,15 +85,10 @@ if [[ "${SCOPE}" == "project" ]]; then
   PROJECT_ROOT="$(cd "${PROJECT_ROOT}" && pwd)"
   echo "=== 项目侧卸载预览（仅删受管清单文件与 .workflow_loop/，完整保留业务代码与 spec/）==="
   echo "- 目标项目：${PROJECT_ROOT}"
-  if [[ "${AUTO_YES}" != "true" ]]; then
-    printf "确认从当前项目卸载 Workflow Loop 吗？输入 yes 继续："
-    read -r answer
-    if [[ "${answer}" != "yes" ]]; then
-      echo "已取消卸载。"
-      exit 0
-    fi
-  fi
-  WORKFLOW_BIN="$(command -v workflow || echo "${HOME}/.local/bin/workflow")"
+  confirm_action \
+    "确认从当前项目卸载 Workflow Loop 吗？输入 yes 继续：" \
+    "已取消卸载。"
+  WORKFLOW_BIN="$(resolve_workflow_bin)"
   if [[ -x "${WORKFLOW_BIN}" ]]; then
     "${WORKFLOW_BIN}" --project-root "${PROJECT_ROOT}" maintain uninstall --confirm --json
   elif [[ -d "${PROJECT_ROOT}/.workflow_loop" ]]; then
@@ -75,14 +101,9 @@ if [[ "${SCOPE}" == "project" ]]; then
 fi
 
 echo "=== 全局侧卸载预览（仅删受管 workflow 全局命令，不扫描其他项目、不动用户原有 PATH）==="
-if [[ "${AUTO_YES}" != "true" ]]; then
-  printf "确认卸载电脑全局 workflow 命令吗？输入 yes 继续："
-  read -r answer
-  if [[ "${answer}" != "yes" ]]; then
-    echo "已取消全局卸载。"
-    exit 0
-  fi
-fi
+confirm_action \
+  "确认卸载电脑全局 workflow 命令吗？输入 yes 继续：" \
+  "已取消全局卸载。"
 
 if command -v uv >/dev/null 2>&1; then
   uv tool uninstall "${PRODUCT_NAME}" >/dev/null 2>&1 || true

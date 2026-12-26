@@ -19,6 +19,37 @@ Workflow Loop v${SCRIPT_VERSION} 升级脚本（macOS / Linux）
 EOF
 }
 
+resolve_workflow_bin() {
+  if command -v workflow >/dev/null 2>&1; then
+    command -v workflow
+  elif [[ -n "${UV_TOOL_BIN_DIR:-}" && -x "${UV_TOOL_BIN_DIR}/workflow" ]]; then
+    echo "${UV_TOOL_BIN_DIR}/workflow"
+  else
+    echo "${HOME}/.local/bin/workflow"
+  fi
+}
+
+confirm_action() {
+  local prompt="$1"
+  local cancel_msg="$2"
+  if [[ "${AUTO_YES}" == "true" ]]; then
+    return 0
+  fi
+  # 通过管道执行时 stdin 为脚本正文，必须校验并从控制终端 /dev/tty 读取确认。
+  if ! (: </dev/tty) 2>/dev/null; then
+    echo "错误：无法打开交互终端（/dev/tty），无法读取确认；未做任何修改。请在交互终端运行确认，或传入 --yes 跳过确认。" >&2
+    exit 1
+  fi
+  printf "%s" "${prompt}"
+  local answer=""
+  IFS= read -r answer </dev/tty || true
+  answer="${answer%$'\r'}"
+  if [[ "${answer}" != "yes" ]]; then
+    echo "${cancel_msg}"
+    exit 0
+  fi
+}
+
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --project)
@@ -64,7 +95,7 @@ for h in "${HOSTS[@]+"${HOSTS[@]}"}"; do
   HOST_ARGS+=(--host "${h}")
 done
 
-WORKFLOW_BIN="$(command -v workflow || echo "${HOME}/.local/bin/workflow")"
+WORKFLOW_BIN="$(resolve_workflow_bin)"
 echo "=== 执行只读升级前置检查（检测未结旧轮次与版本方向）==="
 if [[ -x "${WORKFLOW_BIN}" ]] && "${WORKFLOW_BIN}" maintain --help >/dev/null 2>&1; then
   CHECK_JSON="$("${WORKFLOW_BIN}" --project-root "${PROJECT_ROOT}" maintain update --check --json)"
@@ -88,7 +119,7 @@ state_path = root / ".workflow_loop/state.json"
 if proj.get("schema_version") != 2 and state_path.is_file():
     st = json.loads(state_path.read_text(encoding="utf-8"))
     run_st = str(st.get("run_status") or st.get("status") or "")
-    if run_st not in {"done", "aborted", "closed_manually", ""}:
+    if run_st not in {"completed", "done", "aborted", "closed_manually", ""}:
         wf_id = st.get("workflow_id", "unknown")
         stage = st.get("current_stage") or st.get("stage") or "unknown"
         print(f"检测到未结束的旧版轮次（workflow_id={wf_id}, stage={stage}, status={run_st}），请先在旧版收工或作废后再升级。", file=sys.stderr)
@@ -105,19 +136,14 @@ if [[ "${CHECK_ONLY}" == "true" ]]; then
   exit 0
 fi
 
-if [[ "${AUTO_YES}" != "true" ]]; then
-  printf "确认将全局命令与当前项目受管文件升级至 v%s 吗？输入 yes 继续：" "${SCRIPT_VERSION}"
-  read -r answer
-  if [[ "${answer}" != "yes" ]]; then
-    echo "已取消升级，未做任何修改。"
-    exit 0
-  fi
-fi
+confirm_action \
+  "确认将全局命令与当前项目受管文件升级至 v${SCRIPT_VERSION} 吗？输入 yes 继续：" \
+  "已取消升级，未做任何修改。"
 
 echo "正在更新全局命令 workflow（${PACKAGE_SPEC}）..."
 uv tool install --upgrade "${PACKAGE_SPEC}"
 
-WORKFLOW_BIN="$(command -v workflow || echo "${HOME}/.local/bin/workflow")"
+WORKFLOW_BIN="$(resolve_workflow_bin)"
 echo "正在刷新项目受管文件（保留旧设计、历史记录、穿刺资产与业务代码）..."
 "${WORKFLOW_BIN}" --project-root "${PROJECT_ROOT}" maintain update \
   "${HOST_ARGS[@]+"${HOST_ARGS[@]}"}" --confirm --json

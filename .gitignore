@@ -1,6 +1,7 @@
-# Python 字节码缓存
+# Python 字节码与工具缓存
 __pycache__/
 *.pyc
+.import_linter_cache/
 
 # 运行时状态（不提交，每次 start 重新生成）
 .workflow_loop/state.json

@@ -50,7 +50,7 @@ if ($hasV2Maintain) {
     if (($projObj.schema_version -ne 2) -and (Test-Path -LiteralPath $statePath)) {
         $stObj = Get-Content -LiteralPath $statePath -Raw -Encoding UTF8 | ConvertFrom-Json
         $runSt = if ($stObj.run_status) { [string]$stObj.run_status } elseif ($stObj.status) { [string]$stObj.status } else { "" }
-        if ($runSt -notin @("done", "aborted", "closed_manually", "")) {
+        if ($runSt -notin @("completed", "done", "aborted", "closed_manually", "")) {
             $wfId = if ($stObj.workflow_id) { $stObj.workflow_id } else { "unknown" }
             $stg = if ($stObj.current_stage) { $stObj.current_stage } elseif ($stObj.stage) { $stObj.stage } else { "unknown" }
             Write-Error "检测到未结束的旧版轮次（workflow_id=$wfId, stage=$stg, status=$runSt），请先在旧版收工或作废后再升级。"

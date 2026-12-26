@@ -20,12 +20,14 @@ ROOT = Path(__file__).resolve().parents[1]
 CURRENT_VERSION_FILES = (
     Path("pyproject.toml"),
     Path("src/workflow_loop/__init__.py"),
+    Path("README.md"),
     Path("install.sh"),
     Path("install.ps1"),
     Path("update.sh"),
     Path("update.ps1"),
     Path("uninstall.sh"),
     Path("uninstall.ps1"),
+    Path(".github/workflows/release.yml"),
 )
 PROJECT_STATE_PATH = Path(".workflow_loop/project.json")
 
@@ -62,6 +64,19 @@ def list_existing_tags(root: Path = ROOT) -> tuple[str, ...]:
     return tuple(line.strip() for line in proc.stdout.splitlines() if line.strip())
 
 
+def _render_updated_project_state(path: Path, new_version: str) -> bytes | None:
+    if not path.is_file():
+        return None
+    project_state = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(project_state, dict):
+        return None
+    if "installed_version" in project_state:
+        project_state["installed_version"] = new_version
+    if "installer_version" in project_state:
+        project_state["installer_version"] = new_version
+    return (json.dumps(project_state, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+
+
 def update_release_identity(root: Path, old_version: str, new_version: str) -> None:
     old_bytes = old_version.encode("ascii")
     new_bytes = new_version.encode("ascii")
@@ -75,16 +90,9 @@ def update_release_identity(root: Path, old_version: str, new_version: str) -> N
             raise ReleaseError(f"更新当前版本失败：{relative_path} 中未找到旧版本 {old_version}")
         updated_files[path] = content.replace(old_bytes, new_bytes)
     project_state_path = root / PROJECT_STATE_PATH
-    if project_state_path.is_file():
-        project_state = json.loads(project_state_path.read_text(encoding="utf-8"))
-        if isinstance(project_state, dict):
-            if "installed_version" in project_state:
-                project_state["installed_version"] = new_version
-            if "installer_version" in project_state:
-                project_state["installer_version"] = new_version
-            updated_files[project_state_path] = (
-                json.dumps(project_state, ensure_ascii=False, indent=2) + "\n"
-            ).encode("utf-8")
+    rendered_state = _render_updated_project_state(project_state_path, new_version)
+    if rendered_state is not None:
+        updated_files[project_state_path] = rendered_state
     for path, content in updated_files.items():
         path.write_bytes(content)
 
@@ -97,19 +105,8 @@ def run_command(step: str, command: Sequence[str], root: Path) -> None:
         raise ReleaseError(f"{step}失败，退出码 {proc.returncode}")
 
 
-def run_release(
-    version: str,
-    root: Path = ROOT,
-    runner: CommandRunner = run_command,
-    existing_tags: Sequence[str] | None = None,
-) -> None:
-    current = read_current_version(root)
-    tags = existing_tags if existing_tags is not None else list_existing_tags(root)
-    try:
-        tag = validate_release_version(version, current, tags)
-    except Exception as exc:
-        raise ReleaseError(str(exc)) from exc
-    steps: tuple[tuple[str, tuple[str, ...]], ...] = (
+def _build_release_steps(version: str, tag: str) -> tuple[tuple[str, tuple[str, ...]], ...]:
+    return (
         ("更新依赖锁定", ("uv", "lock")),
         ("纳入当前全部修改", ("git", "add", "-A")),
         ("创建发布提交", ("git", "commit", "-m", f"release: prepare workflow-loop {version}")),
@@ -117,7 +114,31 @@ def run_release(
         ("创建本地版本标签", ("git", "tag", "-a", tag, "-m", f"Workflow Loop {version}")),
         ("推送版本标签", ("git", "push", "origin", tag)),
     )
-    report = execute_release_steps(version, steps, root, runner)
+
+
+def run_release(
+    version: str,
+    root: Path | None = None,
+    runner: CommandRunner | None = None,
+    existing_tags: Sequence[str] | None = None,
+    *,
+    previous_version: str | None = None,
+) -> None:
+    target_version = version.strip()
+    target_root = ROOT if root is None else root
+    active_runner = run_command if runner is None else runner
+    current = (
+        previous_version if previous_version is not None else read_current_version(target_root)
+    )
+    tags = existing_tags if existing_tags is not None else list_existing_tags(target_root)
+    try:
+        tag = validate_release_version(target_version, current, tags)
+    except Exception as exc:
+        raise ReleaseError(str(exc)) from exc
+    if previous_version is None:
+        update_release_identity(target_root, current, target_version)
+    steps = _build_release_steps(target_version, tag)
+    report = execute_release_steps(target_version, steps, target_root, active_runner)
     if not report.succeeded:
         raise ReleaseError(
             f"发布在【{report.failed_step}】停止（不强推、不回滚远端）。"
@@ -126,15 +147,18 @@ def run_release(
         )
 
 
-def main(argv: Sequence[str] | None = None) -> int:
+def main(
+    argv: Sequence[str] | None = None,
+    *,
+    root: Path | None = None,
+    runner: CommandRunner | None = None,
+    existing_tags: Sequence[str] | None = None,
+) -> int:
     parser = argparse.ArgumentParser(description="发布 Workflow Loop 新版本（拒绝覆盖已有标签）")
     parser.add_argument("version", help="稳定版本号，例如 2.0.1")
     args = parser.parse_args(argv)
     try:
-        old_version = read_current_version(ROOT)
-        validate_release_version(args.version, old_version, list_existing_tags(ROOT))
-        update_release_identity(ROOT, old_version, args.version)
-        run_release(args.version, ROOT)
+        run_release(args.version, root=root, runner=runner, existing_tags=existing_tags)
     except Exception as exc:
         print(f"错误：{exc}", file=sys.stderr, flush=True)
         return 1

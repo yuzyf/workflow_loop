@@ -147,6 +147,7 @@ def _step_quality_gates(
         return trigger_bounded_repair(
             root, run_dir, state, vcs, cls, outcome.raw_output, prod_digest
         )
+    prod_digest = vcs.compute_tree_digest(root, exclude_prefixes=("tests/", "spec/"))
     changes_data = read_json_object(run_dir / "changes.json")
     changes_data["code_digest"] = prod_digest
     atomic_write_json(run_dir / "changes.json", changes_data)

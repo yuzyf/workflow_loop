@@ -23,7 +23,7 @@
         <mxCell id="seq01_alt_condition" value="[已有未完结轮次（含新开空白窗接续，严禁双开新轮）]" style="text;html=1;align=left;verticalAlign=middle;fontSize=13;fontColor=#1B1F24;" vertex="1" parent="seq01_alt">
           <mxGeometry x="58" width="329.23" height="22" as="geometry" />
         </mxCell>
-        <mxCell id="seq01_alt_else" style="line;strokeWidth=1;dashed=1;fillColor=none;html=1;strokeColor=#B8C0CC;" vertex="1" parent="seq01_alt">
+        <mxCell id="seq01_alt_else" style="line;strokeWidth=1;dashed=1;fillColor=none;html=1;strokeColor=#B8C0CC;container=1;collapsible=0;" vertex="1" parent="seq01_alt">
           <mxGeometry y="159" width="1557.3" height="8" as="geometry" />
         </mxCell>
         <mxCell id="seq01_alt_else_condition" value="[当前干净，没有未完结轮次]" style="text;html=1;align=left;verticalAlign=middle;fontSize=13;fontColor=#1B1F24;" vertex="1" parent="seq01_alt">
@@ -53,7 +53,7 @@
         <mxCell id="seq01_opt_condition_3" value="[从零做发现旧文档，且还没拿到你的清空同意]" style="text;html=1;align=left;verticalAlign=middle;fontSize=13;fontColor=#1B1F24;" vertex="1" parent="seq01_opt_3">
           <mxGeometry x="58" width="277.23" height="22" as="geometry" />
         </mxCell>
-        <mxCell id="seq01_note" value="图 1 / 3 · 进门查现状 → 摸底选路 → 逐题聊清 → 正式建档开工（100% 主 Agent 拉子 AI）" style="shape=note;size=10;whiteSpace=wrap;html=1;align=left;spacingLeft=6;fontSize=13;fillColor=#FFF9DB;strokeColor=#E9D58A;fontColor=#1B1F24;" vertex="1" parent="1">
+        <mxCell id="seq01_note" value="图 1 / 3 · 进门查现状 → 摸底选路 → 逐题聊清 → 正式建档开工（100% 主 Agent 拉子 AI）" style="shape=note;size=10;whiteSpace=wrap;html=1;align=left;spacingLeft=6;fontSize=13;fillColor=#FFF9DB;strokeColor=#E9D58A;fontColor=#1B1F24;container=1;collapsible=0;" vertex="1" parent="1">
           <mxGeometry x="80" y="92" width="1421.3" height="31" as="geometry" />
         </mxCell>
         <mxCell id="seq01_msg1" value="1. 在聊天窗用大白话提需求（或新开空白窗直接说“继续”）" style="html=1;verticalAlign=bottom;spacingBottom=2;edgeStyle=sequenceEdgeStyle;libavoidRouting=0;curved=0;rounded=0;endArrow=block;endFill=1;endSize=8;strokeColor=#5A626E;fontColor=#1B1F24;fontSize=13;labelBackgroundColor=none;" edge="1" parent="1" source="seq01_U" target="seq01_M">
@@ -270,13 +270,13 @@
         <mxCell id="seq02_alt_condition" value="[情况一：程序开出“派活单”告诉主 Agent 该叫谁干活]" style="text;html=1;align=left;verticalAlign=middle;fontSize=13;fontColor=#1B1F24;" vertex="1" parent="seq02_alt">
           <mxGeometry x="58" width="319.88" height="22" as="geometry" />
         </mxCell>
-        <mxCell id="seq02_alt_else" style="line;strokeWidth=1;dashed=1;fillColor=none;html=1;strokeColor=#B8C0CC;" vertex="1" parent="seq02_alt">
+        <mxCell id="seq02_alt_else" style="line;strokeWidth=1;dashed=1;fillColor=none;html=1;strokeColor=#B8C0CC;container=1;collapsible=0;" vertex="1" parent="seq02_alt">
           <mxGeometry y="331" width="1693.8" height="8" as="geometry" />
         </mxCell>
         <mxCell id="seq02_alt_else_condition" value="[情况二：程序检查或真跑测试没过（按 3 类错因自动分流）]" style="text;html=1;align=left;verticalAlign=middle;fontSize=13;fontColor=#1B1F24;" vertex="1" parent="seq02_alt">
           <mxGeometry x="8" y="337" width="356.68" height="20" as="geometry" />
         </mxCell>
-        <mxCell id="seq02_alt_else_2" style="line;strokeWidth=1;dashed=1;fillColor=none;html=1;strokeColor=#B8C0CC;" vertex="1" parent="seq02_alt">
+        <mxCell id="seq02_alt_else_2" style="line;strokeWidth=1;dashed=1;fillColor=none;html=1;strokeColor=#B8C0CC;container=1;collapsible=0;" vertex="1" parent="seq02_alt">
           <mxGeometry y="736" width="1693.8" height="8" as="geometry" />
         </mxCell>
         <mxCell id="seq02_alt_else_condition_2" value="[情况三：到达强制停车点（设计① / 验收标准② / 测试方案③ / 最终验收④）]" style="text;html=1;align=left;verticalAlign=middle;fontSize=13;fontColor=#1B1F24;" vertex="1" parent="seq02_alt">
@@ -288,7 +288,7 @@
         <mxCell id="seq02_alt_condition_2" value="[普通代码或测试错（未到连修上限）]" style="text;html=1;align=left;verticalAlign=middle;fontSize=13;fontColor=#1B1F24;" vertex="1" parent="seq02_alt_2">
           <mxGeometry x="58" width="225.23" height="22" as="geometry" />
         </mxCell>
-        <mxCell id="seq02_alt_else_3" style="line;strokeWidth=1;dashed=1;fillColor=none;html=1;strokeColor=#B8C0CC;" vertex="1" parent="seq02_alt_2">
+        <mxCell id="seq02_alt_else_3" style="line;strokeWidth=1;dashed=1;fillColor=none;html=1;strokeColor=#B8C0CC;container=1;collapsible=0;" vertex="1" parent="seq02_alt_2">
           <mxGeometry y="237" width="1673.8" height="8" as="geometry" />
         </mxCell>
         <mxCell id="seq02_alt_else_condition_3" value="[缺环境/权限/网络 或 要改产品规则 或 同错满3次/连2轮没进展]" style="text;html=1;align=left;verticalAlign=middle;fontSize=13;fontColor=#1B1F24;" vertex="1" parent="seq02_alt_2">
@@ -300,13 +300,13 @@
         <mxCell id="seq02_alt_condition_3" value="[你明确同意拍板]" style="text;html=1;align=left;verticalAlign=middle;fontSize=13;fontColor=#1B1F24;" vertex="1" parent="seq02_alt_3">
           <mxGeometry x="58" width="108.23" height="22" as="geometry" />
         </mxCell>
-        <mxCell id="seq02_alt_else_4" style="line;strokeWidth=1;dashed=1;fillColor=none;html=1;strokeColor=#B8C0CC;" vertex="1" parent="seq02_alt_3">
+        <mxCell id="seq02_alt_else_4" style="line;strokeWidth=1;dashed=1;fillColor=none;html=1;strokeColor=#B8C0CC;container=1;collapsible=0;" vertex="1" parent="seq02_alt_3">
           <mxGeometry y="120" width="1227.11" height="8" as="geometry" />
         </mxCell>
         <mxCell id="seq02_alt_else_condition_4" value="[你提修改意见 或 终验手测不通过]" style="text;html=1;align=left;verticalAlign=middle;fontSize=13;fontColor=#1B1F24;" vertex="1" parent="seq02_alt_3">
           <mxGeometry x="8" y="126" width="206.46" height="20" as="geometry" />
         </mxCell>
-        <mxCell id="seq02_note" value="图 2 / 3 · 核心干活循环（主 Agent 拉子 AI + 硬盘存状态 + 交接卡随时新开窗防爆）" style="shape=note;size=10;whiteSpace=wrap;html=1;align=left;spacingLeft=6;fontSize=13;fillColor=#FFF9DB;strokeColor=#E9D58A;fontColor=#1B1F24;" vertex="1" parent="1">
+        <mxCell id="seq02_note" value="图 2 / 3 · 核心干活循环（主 Agent 拉子 AI + 硬盘存状态 + 交接卡随时新开窗防爆）" style="shape=note;size=10;whiteSpace=wrap;html=1;align=left;spacingLeft=6;fontSize=13;fillColor=#FFF9DB;strokeColor=#E9D58A;fontColor=#1B1F24;container=1;collapsible=0;" vertex="1" parent="1">
           <mxGeometry x="90" y="92" width="1557.8" height="31" as="geometry" />
         </mxCell>
         <mxCell id="seq02_msg1" value="1. 跑命令 workflow next --json（stdout 严格限短，只吐路径和短结论）" style="html=1;verticalAlign=bottom;spacingBottom=2;edgeStyle=sequenceEdgeStyle;libavoidRouting=0;curved=0;rounded=0;endArrow=block;endFill=1;endSize=8;strokeColor=#5A626E;fontColor=#1B1F24;fontSize=13;labelBackgroundColor=none;" edge="1" parent="1" source="seq02_M" target="seq02_P">
@@ -316,7 +316,7 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="seq02_note_2" value="程序自己先干完纯机械活并刷新交接卡：查图/查链接/验领活编号/验只读1字未改/跑静检/真跑测试/算错因与上限" style="shape=note;size=10;whiteSpace=wrap;html=1;align=left;spacingLeft=6;fontSize=13;fillColor=#FFF9DB;strokeColor=#E9D58A;fontColor=#1B1F24;" vertex="1" parent="1">
+        <mxCell id="seq02_note_2" value="程序自己先干完纯机械活并刷新交接卡：查图/查链接/验领活编号/验只读1字未改/跑静检/真跑测试/算错因与上限" style="shape=note;size=10;whiteSpace=wrap;html=1;align=left;spacingLeft=6;fontSize=13;fillColor=#FFF9DB;strokeColor=#E9D58A;fontColor=#1B1F24;container=1;collapsible=0;" vertex="1" parent="1">
           <mxGeometry x="1136.7" y="226" width="511.1" height="31" as="geometry" />
         </mxCell>
         <mxCell id="seq02_msg2" value="2. 拍文件夹快照→硬盘写派活单(带一次性编号)→返回：角色/权限/派活单路径" style="html=1;verticalAlign=bottom;spacingBottom=2;edgeStyle=sequenceEdgeStyle;libavoidRouting=0;curved=0;rounded=0;endArrow=block;endFill=1;endSize=8;strokeColor=#5A626E;fontColor=#1B1F24;fontSize=13;labelBackgroundColor=none;dashed=1;" edge="1" parent="1" source="seq02_P" target="seq02_M">
@@ -347,7 +347,7 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="seq02_note_3" value="拦截规则实时挡写锁死文件或越权目录；批量写大文档/画大图也放子 AI 落盘；子 AI 绝不跑 workflow" style="shape=note;size=10;whiteSpace=wrap;html=1;align=left;spacingLeft=6;fontSize=13;fillColor=#FFF9DB;strokeColor=#E9D58A;fontColor=#1B1F24;" vertex="1" parent="1">
+        <mxCell id="seq02_note_3" value="拦截规则实时挡写锁死文件或越权目录；批量写大文档/画大图也放子 AI 落盘；子 AI 绝不跑 workflow" style="shape=note;size=10;whiteSpace=wrap;html=1;align=left;spacingLeft=6;fontSize=13;fillColor=#FFF9DB;strokeColor=#E9D58A;fontColor=#1B1F24;container=1;collapsible=0;" vertex="1" parent="1">
           <mxGeometry x="1136.7" y="477" width="511.1" height="31" as="geometry" />
         </mxCell>
         <mxCell id="seq02_msg6" value="6. 只回固定 3 行（状态 / 文件路径 / 1句总结），立刻销毁释放上下文" style="html=1;verticalAlign=bottom;spacingBottom=2;edgeStyle=sequenceEdgeStyle;libavoidRouting=0;curved=0;rounded=0;endArrow=block;endFill=1;endSize=8;strokeColor=#5A626E;fontColor=#1B1F24;fontSize=13;labelBackgroundColor=none;dashed=1;" edge="1" parent="1" source="seq02_S" target="seq02_M">
@@ -357,7 +357,7 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="seq02_note_4" value="主 Agent 绝不自己当裁判，立刻回第 1 步再跑 next 让程序验货（若想偷懒早停，拦截规则逼它继续）" style="shape=note;size=10;whiteSpace=wrap;html=1;align=left;spacingLeft=6;fontSize=13;fillColor=#FFF9DB;strokeColor=#E9D58A;fontColor=#1B1F24;" vertex="1" parent="1">
+        <mxCell id="seq02_note_4" value="主 Agent 绝不自己当裁判，立刻回第 1 步再跑 next 让程序验货（若想偷懒早停，拦截规则逼它继续）" style="shape=note;size=10;whiteSpace=wrap;html=1;align=left;spacingLeft=6;fontSize=13;fillColor=#FFF9DB;strokeColor=#E9D58A;fontColor=#1B1F24;container=1;collapsible=0;" vertex="1" parent="1">
           <mxGeometry x="596.68" y="563" width="600.02" height="31" as="geometry" />
         </mxCell>
         <mxCell id="seq02_msg7" value="7. 原始报错写入硬盘 error.log→自动开返修派活单→告诉主 Agent 叫写码员修" style="html=1;verticalAlign=bottom;spacingBottom=2;edgeStyle=sequenceEdgeStyle;libavoidRouting=0;curved=0;rounded=0;endArrow=block;endFill=1;endSize=8;strokeColor=#5A626E;fontColor=#1B1F24;fontSize=13;labelBackgroundColor=none;dashed=1;" edge="1" parent="1" source="seq02_P" target="seq02_M">
@@ -481,19 +481,19 @@
         <mxCell id="seq03_alt_condition" value="[分支一：研发中途喊“退回前面改设计或改标准”]" style="text;html=1;align=left;verticalAlign=middle;fontSize=13;fontColor=#1B1F24;" vertex="1" parent="seq03_alt">
           <mxGeometry x="58" width="291.68" height="22" as="geometry" />
         </mxCell>
-        <mxCell id="seq03_alt_else" style="line;strokeWidth=1;dashed=1;fillColor=none;html=1;strokeColor=#B8C0CC;" vertex="1" parent="seq03_alt">
+        <mxCell id="seq03_alt_else" style="line;strokeWidth=1;dashed=1;fillColor=none;html=1;strokeColor=#B8C0CC;container=1;collapsible=0;" vertex="1" parent="seq03_alt">
           <mxGeometry y="354" width="1195.73" height="8" as="geometry" />
         </mxCell>
         <mxCell id="seq03_alt_else_condition" value="[分支二：研发中途喊“整轮作废，还原回去”]" style="text;html=1;align=left;verticalAlign=middle;fontSize=13;fontColor=#1B1F24;" vertex="1" parent="seq03_alt">
           <mxGeometry x="8" y="360" width="265.68" height="20" as="geometry" />
         </mxCell>
-        <mxCell id="seq03_alt_else_2" style="line;strokeWidth=1;dashed=1;fillColor=none;html=1;strokeColor=#B8C0CC;" vertex="1" parent="seq03_alt">
+        <mxCell id="seq03_alt_else_2" style="line;strokeWidth=1;dashed=1;fillColor=none;html=1;strokeColor=#B8C0CC;container=1;collapsible=0;" vertex="1" parent="seq03_alt">
           <mxGeometry y="659" width="1195.73" height="8" as="geometry" />
         </mxCell>
         <mxCell id="seq03_alt_else_condition_2" value="[分支三：写码后喊“先别跑全量测试了，我要提前收工”]" style="text;html=1;align=left;verticalAlign=middle;fontSize=13;fontColor=#1B1F24;" vertex="1" parent="seq03_alt">
           <mxGeometry x="8" y="665" width="330.68" height="20" as="geometry" />
         </mxCell>
-        <mxCell id="seq03_alt_else_3" style="line;strokeWidth=1;dashed=1;fillColor=none;html=1;strokeColor=#B8C0CC;" vertex="1" parent="seq03_alt">
+        <mxCell id="seq03_alt_else_3" style="line;strokeWidth=1;dashed=1;fillColor=none;html=1;strokeColor=#B8C0CC;container=1;collapsible=0;" vertex="1" parent="seq03_alt">
           <mxGeometry y="964" width="1195.73" height="8" as="geometry" />
         </mxCell>
         <mxCell id="seq03_alt_else_condition_3" value="[分支四：无需开发轻任务（纯改文档 / Git 提交 / 发版，0 研发门禁）]" style="text;html=1;align=left;verticalAlign=middle;fontSize=13;fontColor=#1B1F24;" vertex="1" parent="seq03_alt">
@@ -511,7 +511,7 @@
         <mxCell id="seq03_opt_condition" value="[执行中遇到 commit / push / 发布 / 删除 等难撤销动作]" style="text;html=1;align=left;verticalAlign=middle;fontSize=13;fontColor=#1B1F24;" vertex="1" parent="seq03_opt">
           <mxGeometry x="58" width="322.05" height="22" as="geometry" />
         </mxCell>
-        <mxCell id="seq03_note" value="图 3 / 3 · 随时中途打断（退回重做 / 整轮作废 / 提前收工）与无需开发轻任务" style="shape=note;size=10;whiteSpace=wrap;html=1;align=left;spacingLeft=6;fontSize=13;fillColor=#FFF9DB;strokeColor=#E9D58A;fontColor=#1B1F24;" vertex="1" parent="1">
+        <mxCell id="seq03_note" value="图 3 / 3 · 随时中途打断（退回重做 / 整轮作废 / 提前收工）与无需开发轻任务" style="shape=note;size=10;whiteSpace=wrap;html=1;align=left;spacingLeft=6;fontSize=13;fillColor=#FFF9DB;strokeColor=#E9D58A;fontColor=#1B1F24;container=1;collapsible=0;" vertex="1" parent="1">
           <mxGeometry x="80" y="92" width="1059.73" height="31" as="geometry" />
         </mxCell>
         <mxCell id="seq03_msg1" value="1. 说明哪里有问题、想退回哪一步重做" style="html=1;verticalAlign=bottom;spacingBottom=2;edgeStyle=sequenceEdgeStyle;libavoidRouting=0;curved=0;rounded=0;endArrow=block;endFill=1;endSize=8;strokeColor=#5A626E;fontColor=#1B1F24;fontSize=13;labelBackgroundColor=none;" edge="1" parent="1" source="seq03_U" target="seq03_M">
@@ -724,7 +724,7 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="seq03_note_2" value="执行中一旦发现需要改代码或规则：立刻结束本轻任务，推荐改走正式研发路线" style="shape=note;size=10;whiteSpace=wrap;html=1;align=left;spacingLeft=6;fontSize=13;fillColor=#FFF9DB;strokeColor=#E9D58A;fontColor=#1B1F24;" vertex="1" parent="1">
+        <mxCell id="seq03_note_2" value="执行中一旦发现需要改代码或规则：立刻结束本轻任务，推荐改走正式研发路线" style="shape=note;size=10;whiteSpace=wrap;html=1;align=left;spacingLeft=6;fontSize=13;fillColor=#FFF9DB;strokeColor=#E9D58A;fontColor=#1B1F24;container=1;collapsible=0;" vertex="1" parent="1">
           <mxGeometry x="565.05" y="1589" width="574.68" height="31" as="geometry" />
         </mxCell>
         <mxCell id="seq03_msg31" value="31. 按约定方法展示真实结果（失败或作废保留现场，绝不自动回滚）" style="html=1;verticalAlign=bottom;spacingBottom=2;edgeStyle=sequenceEdgeStyle;libavoidRouting=0;curved=0;rounded=0;endArrow=block;endFill=1;endSize=8;strokeColor=#5A626E;fontColor=#1B1F24;fontSize=13;labelBackgroundColor=none;" edge="1" parent="1" source="seq03_M" target="seq03_U">
@@ -756,13 +756,13 @@
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="seq04_rect" style="rounded=0;html=1;strokeColor=none;fillColor=#EFF6FF;" vertex="1" parent="1">
+        <mxCell id="seq04_rect" style="rounded=0;html=1;strokeColor=none;fillColor=#EFF6FF;container=1;collapsible=0;" vertex="1" parent="1">
           <mxGeometry x="1003.04" y="301" width="878.16" height="165" as="geometry" />
         </mxCell>
-        <mxCell id="seq04_rect_2" style="rounded=0;html=1;strokeColor=none;fillColor=#F3E8FF;" vertex="1" parent="1">
+        <mxCell id="seq04_rect_2" style="rounded=0;html=1;strokeColor=none;fillColor=#F3E8FF;container=1;collapsible=0;" vertex="1" parent="1">
           <mxGeometry x="1003.04" y="490" width="878.16" height="165" as="geometry" />
         </mxCell>
-        <mxCell id="seq04_rect_3" style="rounded=0;html=1;strokeColor=none;fillColor=#FEF9C3;" vertex="1" parent="1">
+        <mxCell id="seq04_rect_3" style="rounded=0;html=1;strokeColor=none;fillColor=#FEF9C3;container=1;collapsible=0;" vertex="1" parent="1">
           <mxGeometry x="1003.04" y="757" width="1420.87" height="217" as="geometry" />
         </mxCell>
         <mxCell id="seq04_U" value="你（用户）" style="shape=umlLifeline;perimeter=lifelinePerimeter;whiteSpace=wrap;html=1;container=1;dropTarget=0;collapsible=0;recursiveResize=0;outlineConnect=0;portConstraint=eastwest;newEdgeStyle={&quot;edgeStyle&quot;:&quot;sequenceEdgeStyle&quot;,&quot;libavoidRouting&quot;:0,&quot;curved&quot;:0,&quot;rounded&quot;:0};rounded=1;arcSize=10;size=44;fillColor=#EEF4FF;strokeColor=#9DB8F2;fontColor=#1B1F24;fontSize=14;fontStyle=1;" vertex="1" parent="1">
@@ -783,13 +783,13 @@
         <mxCell id="seq04_alt_condition" value="[8 项自动门禁全部绿灯（自动采集真实 diff 并盖代码指纹）]" style="text;html=1;align=left;verticalAlign=middle;fontSize=13;fontColor=#1B1F24;" vertex="1" parent="seq04_alt">
           <mxGeometry x="58" width="351.64" height="22" as="geometry" />
         </mxCell>
-        <mxCell id="seq04_alt_else" style="line;strokeWidth=1;dashed=1;fillColor=none;html=1;strokeColor=#B8C0CC;" vertex="1" parent="seq04_alt">
+        <mxCell id="seq04_alt_else" style="line;strokeWidth=1;dashed=1;fillColor=none;html=1;strokeColor=#B8C0CC;container=1;collapsible=0;" vertex="1" parent="seq04_alt">
           <mxGeometry y="315" width="1839.2" height="8" as="geometry" />
         </mxCell>
         <mxCell id="seq04_alt_else_condition" value="[任一门禁红灯 或 ⑤审查员抓出坏代码硬伤]" style="text;html=1;align=left;verticalAlign=middle;fontSize=13;fontColor=#1B1F24;" vertex="1" parent="seq04_alt">
           <mxGeometry x="8" y="321" width="252.68" height="20" as="geometry" />
         </mxCell>
-        <mxCell id="seq04_note" value="图 4 / 4 · 写码规范、6 条反坏代码红线、8 项自动门禁与只读审查（全大白话原子展开）" style="shape=note;size=10;whiteSpace=wrap;html=1;align=left;spacingLeft=6;fontSize=13;fillColor=#FFF9DB;strokeColor=#E9D58A;fontColor=#1B1F24;" vertex="1" parent="1">
+        <mxCell id="seq04_note" value="图 4 / 4 · 写码规范、6 条反坏代码红线、8 项自动门禁与只读审查（全大白话原子展开）" style="shape=note;size=10;whiteSpace=wrap;html=1;align=left;spacingLeft=6;fontSize=13;fillColor=#FFF9DB;strokeColor=#E9D58A;fontColor=#1B1F24;container=1;collapsible=0;" vertex="1" parent="1">
           <mxGeometry x="70" y="92" width="1723.2" height="31" as="geometry" />
         </mxCell>
         <mxCell id="seq04_msg1" value="1. 停车②已锁标准，跑 workflow next --json 请求本小块派活单" style="html=1;verticalAlign=bottom;spacingBottom=2;edgeStyle=sequenceEdgeStyle;libavoidRouting=0;curved=0;rounded=0;endArrow=block;endFill=1;endSize=8;strokeColor=#5A626E;fontColor=#1B1F24;fontSize=13;labelBackgroundColor=none;" edge="1" parent="1" source="seq04_M" target="seq04_P">
@@ -820,7 +820,7 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="seq04_note_2" value="第一关 · 写前 3 步闸门（不通过不准写实现代码）" style="shape=note;size=10;whiteSpace=wrap;html=1;align=left;spacingLeft=6;fontSize=13;fillColor=#FFF9DB;strokeColor=#E9D58A;fontColor=#1B1F24;" vertex="1" parent="1">
+        <mxCell id="seq04_note_2" value="第一关 · 写前 3 步闸门（不通过不准写实现代码）" style="shape=note;size=10;whiteSpace=wrap;html=1;align=left;spacingLeft=6;fontSize=13;fillColor=#FFF9DB;strokeColor=#E9D58A;fontColor=#1B1F24;container=1;collapsible=0;" vertex="1" parent="1">
           <mxGeometry x="1065.43" y="339" width="727.77" height="31" as="geometry" />
         </mxCell>
         <mxCell id="seq04_msg5" value="5. 先搜仓查已有模块，列出“现有复用清单”（严禁造平行轮子和给同一概念乱改名）" style="html=1;verticalAlign=bottom;spacingBottom=2;edgeStyle=sequenceEdgeStyle;libavoidRouting=0;curved=0;rounded=0;endArrow=block;endFill=1;endSize=8;strokeColor=#5A626E;fontColor=#1B1F24;fontSize=13;labelBackgroundColor=none;" edge="1" parent="1" source="seq04_S" target="seq04_P">
@@ -837,7 +837,7 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="seq04_note_3" value="第二关 · 按 6 条反 AI 坏代码红线写代码 ＋ 写后独立做减法" style="shape=note;size=10;whiteSpace=wrap;html=1;align=left;spacingLeft=6;fontSize=13;fillColor=#FFF9DB;strokeColor=#E9D58A;fontColor=#1B1F24;" vertex="1" parent="1">
+        <mxCell id="seq04_note_3" value="第二关 · 按 6 条反 AI 坏代码红线写代码 ＋ 写后独立做减法" style="shape=note;size=10;whiteSpace=wrap;html=1;align=left;spacingLeft=6;fontSize=13;fillColor=#FFF9DB;strokeColor=#E9D58A;fontColor=#1B1F24;container=1;collapsible=0;" vertex="1" parent="1">
           <mxGeometry x="1065.43" y="528" width="727.77" height="31" as="geometry" />
         </mxCell>
         <mxCell id="seq04_msg7" value="7. 写码守死红线：三次法则禁多布尔开关错复用 / 入口解析一次内部禁判空 / 纯查绝不改盘 / 删废话注释" style="html=1;verticalAlign=bottom;spacingBottom=2;edgeStyle=sequenceEdgeStyle;libavoidRouting=0;curved=0;rounded=0;endArrow=block;endFill=1;endSize=8;strokeColor=#5A626E;fontColor=#1B1F24;fontSize=13;labelBackgroundColor=none;" edge="1" parent="1" source="seq04_S" target="seq04_P">
@@ -868,7 +868,7 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="seq04_note_4" value="第三关 · Python 程序跑 8 项硬指标自动门禁（0 Token，有一项不过直接打回）" style="shape=note;size=10;whiteSpace=wrap;html=1;align=left;spacingLeft=6;fontSize=13;fillColor=#FFF9DB;strokeColor=#E9D58A;fontColor=#1B1F24;" vertex="1" parent="1">
+        <mxCell id="seq04_note_4" value="第三关 · Python 程序跑 8 项硬指标自动门禁（0 Token，有一项不过直接打回）" style="shape=note;size=10;whiteSpace=wrap;html=1;align=left;spacingLeft=6;fontSize=13;fillColor=#FFF9DB;strokeColor=#E9D58A;fontColor=#1B1F24;container=1;collapsible=0;" vertex="1" parent="1">
           <mxGeometry x="1065.43" y="795" width="727.77" height="31" as="geometry" />
         </mxCell>
         <mxCell id="seq04_msg11" value="11. 查硬锁0改动 → ruff格式与复杂度≤10 → 单函数≤50行/嵌套≤3层/单文件≤400行 → 跨文件≥12行重复扫描" style="html=1;verticalAlign=bottom;spacingBottom=2;edgeStyle=sequenceEdgeStyle;libavoidRouting=0;curved=0;rounded=0;endArrow=block;endFill=1;endSize=8;strokeColor=#5A626E;fontColor=#1B1F24;fontSize=13;labelBackgroundColor=none;dashed=1;align=left;spacingLeft=4;" edge="1" parent="1" source="seq04_P" target="seq04_P">
@@ -943,7 +943,7 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="seq04_note_5" value="交回【图 2】自动返修循环：同错最多自动修 3 次、连 2 轮无进展立刻停机交你接手" style="shape=note;size=10;whiteSpace=wrap;html=1;align=left;spacingLeft=6;fontSize=13;fillColor=#FFF9DB;strokeColor=#E9D58A;fontColor=#1B1F24;" vertex="1" parent="1">
+        <mxCell id="seq04_note_5" value="交回【图 2】自动返修循环：同错最多自动修 3 次、连 2 轮无进展立刻停机交你接手" style="shape=note;size=10;whiteSpace=wrap;html=1;align=left;spacingLeft=6;fontSize=13;fillColor=#FFF9DB;strokeColor=#E9D58A;fontColor=#1B1F24;container=1;collapsible=0;" vertex="1" parent="1">
           <mxGeometry x="70" y="1384" width="1723.2" height="31" as="geometry" />
         </mxCell>
       </root>
@@ -960,10 +960,10 @@
         <mxCell id="p01_legend" value="图例：蓝框=程序自动检查和执行 · 紫框=专门的 AI 角色干活 · 青虚框=存档文件和规则表 · 黄菱=判断分叉 · 橙框=停下来等你确认 · 绿框=通过放行 · 红框=拦住报错或停机" style="text;html=1;align=left;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=11;fontColor=#475569;" vertex="1" parent="1">
           <mxGeometry x="24" y="50" width="2350" height="24" as="geometry" />
         </mxCell>
-        <mxCell id="p01_hl" value="左侧 · 你怎么用（使用场景）" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E8F0FE;strokeColor=#3B82F6;fontColor=#1E3A8A;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
+        <mxCell id="p01_hl" value="左侧 · 你怎么用（使用场景）" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E8F0FE;strokeColor=#3B82F6;fontColor=#1E3A8A;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;container=1;collapsible=0;" vertex="1" parent="1">
           <mxGeometry x="24" y="84" width="310" height="34" as="geometry" />
         </mxCell>
-        <mxCell id="p01_hr" value="右侧 · 程序和 AI 具体怎么干（每格一个动作 · 正常往右走 → · 异常和分支往下挂 ↓）" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F1F5F9;strokeColor=#64748B;fontColor=#0F172A;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
+        <mxCell id="p01_hr" value="右侧 · 程序和 AI 具体怎么干（每格一个动作 · 正常往右走 → · 异常和分支往下挂 ↓）" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F1F5F9;strokeColor=#64748B;fontColor=#0F172A;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;container=1;collapsible=0;" vertex="1" parent="1">
           <mxGeometry x="364" y="84" width="2010" height="34" as="geometry" />
         </mxCell>
         <mxCell id="p01_s0" value="&lt;b&gt;01A 你一提需求：先看当前现状&lt;/b&gt;&lt;br&gt;主 AI 先跑只读查询 (workflow status)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EFF6FF;strokeColor=#2563EB;strokeWidth=1.8;fontColor=#1E3A8A;fontSize=11;align=left;verticalAlign=middle;spacingLeft=10;spacingRight=8;" vertex="1" parent="1">
@@ -1373,10 +1373,10 @@
         <mxCell id="p02_legend" value="图例：蓝框=程序自动检查和执行 · 紫框=专门的 AI 角色干活 · 青虚框=存档文件和规则表 · 黄菱=判断分叉 · 橙框=停下来等你确认 · 绿框=通过放行 · 红框=拦住报错或停机" style="text;html=1;align=left;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=11;fontColor=#475569;" vertex="1" parent="1">
           <mxGeometry x="24" y="50" width="2350" height="24" as="geometry" />
         </mxCell>
-        <mxCell id="p02_hl" value="左侧 · 你怎么用（使用场景）" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E8F0FE;strokeColor=#3B82F6;fontColor=#1E3A8A;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
+        <mxCell id="p02_hl" value="左侧 · 你怎么用（使用场景）" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E8F0FE;strokeColor=#3B82F6;fontColor=#1E3A8A;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;container=1;collapsible=0;" vertex="1" parent="1">
           <mxGeometry x="24" y="84" width="310" height="34" as="geometry" />
         </mxCell>
-        <mxCell id="p02_hr" value="右侧 · 程序和 AI 具体怎么干（每格一个动作 · 正常往右走 → · 异常和分支往下挂 ↓）" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F1F5F9;strokeColor=#64748B;fontColor=#0F172A;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
+        <mxCell id="p02_hr" value="右侧 · 程序和 AI 具体怎么干（每格一个动作 · 正常往右走 → · 异常和分支往下挂 ↓）" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F1F5F9;strokeColor=#64748B;fontColor=#0F172A;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;container=1;collapsible=0;" vertex="1" parent="1">
           <mxGeometry x="364" y="84" width="2010" height="34" as="geometry" />
         </mxCell>
         <mxCell id="p02_s0" value="&lt;b&gt;00 Subagent 和谁交互？&lt;/b&gt;&lt;br&gt;主 AI 管拉起和收 3 行回执；硬盘+程序管资料和验收" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EFF6FF;strokeColor=#2563EB;strokeWidth=1.8;fontColor=#1E3A8A;fontSize=11;align=left;verticalAlign=middle;spacingLeft=10;spacingRight=8;" vertex="1" parent="1">
@@ -1786,10 +1786,10 @@
         <mxCell id="p02_legend" value="图例：蓝框=程序自动检查和执行 · 紫框=专门的 AI 角色干活 · 青虚框=存档文件和规则表 · 黄菱=判断分叉 · 橙框=停下来等你确认 · 绿框=通过放行 · 红框=拦住报错或停机" style="text;html=1;align=left;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=11;fontColor=#475569;" vertex="1" parent="1">
           <mxGeometry x="24" y="50" width="2350" height="24" as="geometry" />
         </mxCell>
-        <mxCell id="p02_hl" value="左侧 · 你怎么用（使用场景）" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E8F0FE;strokeColor=#3B82F6;fontColor=#1E3A8A;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
+        <mxCell id="p02_hl" value="左侧 · 你怎么用（使用场景）" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E8F0FE;strokeColor=#3B82F6;fontColor=#1E3A8A;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;container=1;collapsible=0;" vertex="1" parent="1">
           <mxGeometry x="24" y="84" width="310" height="34" as="geometry" />
         </mxCell>
-        <mxCell id="p02_hr" value="右侧 · 程序和 AI 具体怎么干（每格一个动作 · 正常往右走 → · 异常和分支往下挂 ↓）" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F1F5F9;strokeColor=#64748B;fontColor=#0F172A;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
+        <mxCell id="p02_hr" value="右侧 · 程序和 AI 具体怎么干（每格一个动作 · 正常往右走 → · 异常和分支往下挂 ↓）" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F1F5F9;strokeColor=#64748B;fontColor=#0F172A;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;container=1;collapsible=0;" vertex="1" parent="1">
           <mxGeometry x="364" y="84" width="2010" height="34" as="geometry" />
         </mxCell>
         <mxCell id="p02_s0" value="&lt;b&gt;04 老项目摸底补设计文档&lt;/b&gt;&lt;br&gt;老仓没设计文档时自动走，或“只补基线”路线" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EFF6FF;strokeColor=#2563EB;strokeWidth=1.8;fontColor=#1E3A8A;fontSize=11;align=left;verticalAlign=middle;spacingLeft=10;spacingRight=8;" vertex="1" parent="1">
@@ -2049,10 +2049,10 @@
         <mxCell id="p03_legend" value="图例：蓝框=程序自动检查和执行 · 紫框=专门的 AI 角色干活 · 青虚框=存档文件和规则表 · 黄菱=判断分叉 · 橙框=停下来等你确认 · 绿框=通过放行 · 红框=拦住报错或停机" style="text;html=1;align=left;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=11;fontColor=#475569;" vertex="1" parent="1">
           <mxGeometry x="24" y="50" width="2350" height="24" as="geometry" />
         </mxCell>
-        <mxCell id="p03_hl" value="左侧 · 你怎么用（使用场景）" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E8F0FE;strokeColor=#3B82F6;fontColor=#1E3A8A;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
+        <mxCell id="p03_hl" value="左侧 · 你怎么用（使用场景）" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E8F0FE;strokeColor=#3B82F6;fontColor=#1E3A8A;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;container=1;collapsible=0;" vertex="1" parent="1">
           <mxGeometry x="24" y="84" width="310" height="34" as="geometry" />
         </mxCell>
-        <mxCell id="p03_hr" value="右侧 · 程序和 AI 具体怎么干（每格一个动作 · 正常往右走 → · 异常和分支往下挂 ↓）" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F1F5F9;strokeColor=#64748B;fontColor=#0F172A;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
+        <mxCell id="p03_hr" value="右侧 · 程序和 AI 具体怎么干（每格一个动作 · 正常往右走 → · 异常和分支往下挂 ↓）" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F1F5F9;strokeColor=#64748B;fontColor=#0F172A;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;container=1;collapsible=0;" vertex="1" parent="1">
           <mxGeometry x="364" y="84" width="2010" height="34" as="geometry" />
         </mxCell>
         <mxCell id="p03_s0" value="&lt;b&gt;08 按小块全新写代码（防越写越乱）&lt;/b&gt;&lt;br&gt;每小块 3~6 个文件，换全新写码工程师干完就散场" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EFF6FF;strokeColor=#2563EB;strokeWidth=1.8;fontColor=#1E3A8A;fontSize=11;align=left;verticalAlign=middle;spacingLeft=10;spacingRight=8;" vertex="1" parent="1">
@@ -2306,10 +2306,10 @@
         <mxCell id="p04_legend" value="图例：蓝框=程序自动检查和执行 · 紫框=专门的 AI 角色干活 · 青虚框=存档文件和规则表 · 黄菱=判断分叉 · 橙框=停下来等你确认 · 绿框=通过放行 · 红框=拦住报错或停机" style="text;html=1;align=left;verticalAlign=middle;whiteSpace=wrap;rounded=0;fontSize=11;fontColor=#475569;" vertex="1" parent="1">
           <mxGeometry x="24" y="50" width="2350" height="24" as="geometry" />
         </mxCell>
-        <mxCell id="p04_hl" value="左侧 · 你怎么用（使用场景）" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E8F0FE;strokeColor=#3B82F6;fontColor=#1E3A8A;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
+        <mxCell id="p04_hl" value="左侧 · 你怎么用（使用场景）" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E8F0FE;strokeColor=#3B82F6;fontColor=#1E3A8A;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;container=1;collapsible=0;" vertex="1" parent="1">
           <mxGeometry x="24" y="84" width="310" height="34" as="geometry" />
         </mxCell>
-        <mxCell id="p04_hr" value="右侧 · 程序和 AI 具体怎么干（每格一个动作 · 正常往右走 → · 异常和分支往下挂 ↓）" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F1F5F9;strokeColor=#64748B;fontColor=#0F172A;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
+        <mxCell id="p04_hr" value="右侧 · 程序和 AI 具体怎么干（每格一个动作 · 正常往右走 → · 异常和分支往下挂 ↓）" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F1F5F9;strokeColor=#64748B;fontColor=#0F172A;fontSize=12;fontStyle=1;align=center;verticalAlign=middle;container=1;collapsible=0;" vertex="1" parent="1">
           <mxGeometry x="364" y="84" width="2010" height="34" as="geometry" />
         </mxCell>
         <mxCell id="p04_s0" value="&lt;b&gt;12 出错先分 3 类：能自动修就有限修，不能立刻停&lt;/b&gt;&lt;br&gt;静检、审查或测试挂了，全进这里统一判" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EFF6FF;strokeColor=#2563EB;strokeWidth=1.8;fontColor=#1E3A8A;fontSize=11;align=left;verticalAlign=middle;spacingLeft=10;spacingRight=8;" vertex="1" parent="1">

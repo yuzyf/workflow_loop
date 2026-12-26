@@ -19,6 +19,37 @@ Workflow Loop v${PRODUCT_VERSION} 安装脚本（macOS / Linux）
 EOF
 }
 
+resolve_workflow_bin() {
+  if command -v workflow >/dev/null 2>&1; then
+    command -v workflow
+  elif [[ -n "${UV_TOOL_BIN_DIR:-}" && -x "${UV_TOOL_BIN_DIR}/workflow" ]]; then
+    echo "${UV_TOOL_BIN_DIR}/workflow"
+  else
+    echo "${HOME}/.local/bin/workflow"
+  fi
+}
+
+confirm_action() {
+  local prompt="$1"
+  local cancel_msg="$2"
+  if [[ "${AUTO_YES}" == "true" ]]; then
+    return 0
+  fi
+  # 通过管道执行时 stdin 为脚本正文，必须校验并从控制终端 /dev/tty 读取确认。
+  if ! (: </dev/tty) 2>/dev/null; then
+    echo "错误：无法打开交互终端（/dev/tty），无法读取确认；未做任何修改。请在交互终端运行确认，或传入 --yes 跳过确认。" >&2
+    exit 1
+  fi
+  printf "%s" "${prompt}"
+  local answer=""
+  IFS= read -r answer </dev/tty || true
+  answer="${answer%$'\r'}"
+  if [[ "${answer}" != "yes" ]]; then
+    echo "${cancel_msg}"
+    exit 0
+  fi
+}
+
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --project)
@@ -92,21 +123,16 @@ if [[ "${PREVIEW_ONLY}" == "true" ]]; then
   exit 0
 fi
 
-if [[ "${AUTO_YES}" != "true" ]]; then
-  printf "确认按以上预览执行安装吗？输入 yes 继续，其他内容取消："
-  read -r answer
-  if [[ "${answer}" != "yes" ]]; then
-    echo "已取消安装，电脑侧与项目侧均未做任何修改。"
-    exit 0
-  fi
-fi
+confirm_action \
+  "确认按以上预览执行安装吗？输入 yes 继续，其他内容取消：" \
+  "已取消安装，电脑侧与项目侧均未做任何修改。"
 
 echo "正在安装全局命令 workflow（${PACKAGE_SPEC}）..."
 uv tool install --upgrade "${PACKAGE_SPEC}"
 
-WORKFLOW_BIN="$(command -v workflow || echo "${HOME}/.local/bin/workflow")"
+WORKFLOW_BIN="$(resolve_workflow_bin)"
 if [[ ! -x "${WORKFLOW_BIN}" ]]; then
-  echo "错误：全局命令安装后未在 PATH 或 ~/.local/bin 找到 workflow。" >&2
+  echo "错误：全局命令安装后未在 PATH、UV_TOOL_BIN_DIR 或 ~/.local/bin 找到 workflow。" >&2
   exit 1
 fi
 

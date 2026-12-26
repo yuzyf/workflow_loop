@@ -84,6 +84,11 @@ def check_upgrade(project_root: Path, target_version: str = __version__) -> Upgr
     )
 
 
+_LEGACY_CLOSED_STATUSES: frozenset[str] = frozenset(
+    {"completed", "done", "aborted", "closed_manually", ""}
+)
+
+
 def _find_unfinished_legacy_run(root: Path, project_data: dict[str, object]) -> str:
     if project_data.get("schema_version") == 2:
         return ""
@@ -92,7 +97,7 @@ def _find_unfinished_legacy_run(root: Path, project_data: dict[str, object]) -> 
         return ""
     state_data = read_json_object(legacy_state)
     status = str(state_data.get("run_status") or state_data.get("status") or "")
-    if status not in {"done", "aborted", "closed_manually", ""}:
+    if status not in _LEGACY_CLOSED_STATUSES:
         wf_id = str(state_data.get("workflow_id", "unknown"))
         stage = str(state_data.get("current_stage") or state_data.get("stage") or "unknown")
         return f".workflow_loop/state.json (workflow_id={wf_id}, stage={stage}, status={status})"
