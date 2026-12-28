@@ -16,6 +16,7 @@ from workflow_loop.core.models import (
     RunStatus,
     SessionState,
 )
+from workflow_loop.engine.invalidation import filter_confirmed_gates_before
 
 MAX_SAME_ERROR_RETRIES = 3
 MAX_NO_PROGRESS_ROUNDS = 2
@@ -105,6 +106,7 @@ def _apply_class_b_repair(
         "ts": datetime.now(UTC).isoformat(),
         "signature": sig,
         "code_digest": current_code_digest[:12],
+        "same_count": str(same_count),
         "log_path": str(log_path),
     }
     tracker = RepairTracker(
@@ -127,6 +129,7 @@ def _apply_class_b_repair(
         status=RunStatus.ACTIVE,
         current_node="impl",
         sub_phase="dispatch_repair",
+        confirmed_gates=filter_confirmed_gates_before(state.confirmed_gates, "impl"),
         repair=tracker,
         active_ticket=None,
     )
@@ -232,10 +235,47 @@ def _build_wait_fix_ticket(
 
 
 def clear_wait_fix_error(root: Path, state: SessionState, log_name: str) -> SessionState:
-    """Remove resolved wait-fix error log and reset repeat-error counter while keeping history."""
-    log_path = root / ".workflow_loop/runs" / state.run_id / "errors" / log_name
-    if log_path.is_file():
-        log_path.unlink()
+    """Remove resolved wait-fix log and restore any active Class-B repair context."""
+    log_rel = f".workflow_loop/runs/{state.run_id}/errors/{log_name}"
+    log_path = root / log_rel
+    if not log_path.is_file():
+        return state
+    log_path.unlink()
+    last_log = state.repair.history[-1].get("log_path", "") if state.repair.history else ""
+    if last_log and last_log != log_rel:
+        return state
     if state.repair.same_error_count == 0 and not state.repair.error_signature:
         return state
-    return replace(state, repair=RepairTracker(history=state.repair.history))
+    return replace(state, repair=_restore_class_b_repair(state.repair))
+
+
+def _restore_class_b_repair(repair: RepairTracker) -> RepairTracker:
+    if not repair.last_code_digest:
+        return RepairTracker(history=repair.history)
+    sig, same_count = _recover_last_class_b_signature(repair.history)
+    return RepairTracker(
+        error_signature=sig,
+        same_error_count=same_count,
+        no_progress_rounds=repair.no_progress_rounds,
+        last_code_digest=repair.last_code_digest,
+        history=repair.history,
+    )
+
+
+def _recover_last_class_b_signature(history: tuple[dict[str, str], ...]) -> tuple[str, int]:
+    class_b_entries = [e for e in history if e.get("code_digest") != "wait_fix"]
+    if not class_b_entries:
+        return "", 0
+    latest = class_b_entries[-1]
+    sig = latest.get("signature", "")
+    if not sig:
+        return "", 0
+    stored = latest.get("same_count", "")
+    if stored.isdigit() and int(stored) > 0:
+        return sig, int(stored)
+    count = 0
+    for entry in reversed(class_b_entries):
+        if entry.get("signature", "") != sig:
+            break
+        count += 1
+    return sig, count

@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
 
-from workflow_loop.core.atomic_io import atomic_write_json, read_json_object
+from workflow_loop.core.atomic_io import atomic_write_json, read_json_object, sha256_file
 from workflow_loop.core.errors import CheckReport, DiagnosticItem, DiagnosticSeverity
 from workflow_loop.core.ports import ProcessPort, TreeDiff, VcsPort
 from workflow_loop.core.schema_validator import load_builtin_schema, validate_json_schema
@@ -80,12 +80,88 @@ def verify_impl_plan(
     return CheckReport(check_name="impl_plan", items=tuple(items))
 
 
+def capture_hard_lock_snapshot(
+    project_root: Path,
+    hard_locked_paths: tuple[str, ...],
+    snapshot_path: Path,
+) -> dict[str, str]:
+    """Snapshot SHA-256 hashes of all currently locked files including `.workflow_loop` ledgers."""
+    hashes = _resolve_locked_file_hashes(project_root, hard_locked_paths)
+    atomic_write_json(
+        snapshot_path,
+        {"schema_version": 2, "patterns": list(hard_locked_paths), "hashes": hashes},
+    )
+    return hashes
+
+
+def refresh_hard_lock_paths(
+    project_root: Path,
+    snapshot_path: Path,
+    rel_paths: tuple[str, ...],
+) -> None:
+    """Refresh specific legitimately updated paths inside an existing hard-lock snapshot."""
+    if not snapshot_path.is_file():
+        return
+    root = project_root.resolve()
+    data = read_json_object(snapshot_path)
+    raw_hashes = cast(dict[str, object], data.get("hashes", {}))
+    hashes = {str(k): str(v) for k, v in raw_hashes.items()}
+    for rel in rel_paths:
+        target = root / rel
+        if target.is_file():
+            hashes[rel] = sha256_file(target)
+        else:
+            hashes.pop(rel, None)
+    data["hashes"] = hashes
+    atomic_write_json(snapshot_path, data)
+
+
+def verify_hard_lock_snapshot(
+    project_root: Path,
+    hard_locked_paths: tuple[str, ...],
+    snapshot_path: Path,
+) -> CheckReport:
+    """Compare current locked files against the active hard-lock hash snapshot."""
+    data = read_json_object(snapshot_path)
+    raw_expected = cast(dict[str, object], data.get("hashes", {}))
+    expected_hashes = {str(k): str(v) for k, v in raw_expected.items()}
+    current_hashes = _resolve_locked_file_hashes(project_root, hard_locked_paths)
+    items: list[DiagnosticItem] = []
+    for rel in sorted(set(expected_hashes) | set(current_hashes)):
+        if expected_hashes.get(rel) != current_hashes.get(rel):
+            items.append(
+                _impl_err(
+                    "HARD_LOCK_VIOLATED",
+                    rel,
+                    "硬锁产品文档、验收标准与分层红线零改动",
+                    f"检测到越权修改：{rel}",
+                )
+            )
+    return CheckReport(check_name="collect_changes", items=tuple(items))
+
+
+def _resolve_locked_file_hashes(
+    project_root: Path,
+    hard_locked_paths: tuple[str, ...],
+) -> dict[str, str]:
+    root = project_root.resolve()
+    hashes: dict[str, str] = {}
+    for pattern in hard_locked_paths:
+        candidates = sorted(root.glob(pattern)) if "*" in pattern else [root / pattern]
+        for candidate in candidates:
+            if candidate.is_file():
+                rel = candidate.relative_to(root).as_posix()
+                hashes[rel] = sha256_file(candidate)
+    return hashes
+
+
 def collect_changes(
     project_root: Path,
     impl_baseline_dir: Path,
     changes_output_path: Path,
     vcs: VcsPort,
     hard_locked_paths: tuple[str, ...] = (),
+    hard_lock_snapshot_path: Path | None = None,
 ) -> tuple[TreeDiff, CheckReport]:
     """Collect real workspace diff from baseline, persist changes.json, and check hard locks."""
     diff = vcs.diff_since_baseline(project_root, impl_baseline_dir)
@@ -97,6 +173,21 @@ def collect_changes(
         "deleted": list(diff.deleted),
     }
     atomic_write_json(changes_output_path, payload)
+    snap_path = hard_lock_snapshot_path or (changes_output_path.parent / "hard_lock_snapshot.json")
+    if hard_locked_paths and snap_path.is_file():
+        return diff, verify_hard_lock_snapshot(project_root, hard_locked_paths, snap_path)
+    if any(p.replace("\\", "/").startswith(".workflow_loop/") for p in hard_locked_paths):
+        return diff, CheckReport(
+            check_name="collect_changes",
+            items=(
+                _impl_err(
+                    "HARD_LOCK_VIOLATED",
+                    snap_path.name,
+                    "存在硬锁哈希快照 hard_lock_snapshot.json 以校验 .workflow_loop/ 账本",
+                    f"缺失硬锁快照 {snap_path.name}，禁止静默降级跳过 acceptance.json 硬锁校验",
+                ),
+            ),
+        )
     locked_set = set(hard_locked_paths)
     items: list[DiagnosticItem] = []
     for changed in diff.all_changed:

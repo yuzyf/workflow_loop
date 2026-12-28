@@ -11,15 +11,21 @@ import pytest
 from workflow_loop.adapters.os_runtime import (
     DarwinOsAdapter,
     LinuxOsAdapter,
+    LocalOsRuntime,
     WindowsOsAdapter,
     get_os_adapter,
     terminate_process_tree,
 )
-from workflow_loop.adapters.process_ctl import SubprocessRunner
+from workflow_loop.adapters.process_ctl import SubprocessRunner, validate_safe_argv
 from workflow_loop.adapters.vcs import InPlaceBaselineVcs, scan_workspace_files
 from workflow_loop.core.atomic_io import file_lock
 from workflow_loop.core.errors import WorkflowError
-from workflow_loop.core.path_guard import normalize_rel_path
+from workflow_loop.core.path_guard import normalize_rel_path, resolve_in_root
+from workflow_loop.core.ports import ProcessResult
+from workflow_loop.core.prompting import load_standard_doc
+from workflow_loop.domains.spec_checker.section_checker import check_spec_required_sections
+from workflow_loop.domains.test_runner.adapters import parse_junit_xml_report
+from workflow_loop.test_report import PYTEST_NODEID_PROPERTY, pytest_collection_modifyitems
 
 
 def test_os_dispatcher_routes_darwin_linux_windows_policies(tmp_path: Path) -> None:
@@ -250,3 +256,73 @@ def test_diff_since_baseline_excludes_git_ignored_untracked_and_keeps_real_delet
     assert ".claude/settings.local.json" not in diff.deleted
     assert diff.deleted == ("src/forced_tracked.log", "src/untracked_to_delete.py")
     assert ".gitignore" in diff.modified
+
+
+def test_path_guard_and_argv_security(tmp_path: Path) -> None:
+    assert normalize_rel_path("./src\\app\\main.py") == "src/app/main.py"
+    resolved = resolve_in_root(tmp_path, "src/app.py")
+    assert resolved == (tmp_path / "src/app.py").resolve()
+    with pytest.raises(WorkflowError, match="越界"):
+        normalize_rel_path("../secret.txt")
+    with pytest.raises(WorkflowError, match="Shell"):
+        validate_safe_argv(["echo", "hi", "&&", "rm", "-rf", "/"])
+    local_os = LocalOsRuntime()
+    assert local_os.platform_key() in {"darwin", "linux", "windows"}
+    assert isinstance(local_os.env(), dict)
+    runner = SubprocessRunner()
+    res: ProcessResult = runner.run([sys.executable, "-c", "print('ok')"], tmp_path, timeout_s=10.0)
+    assert res.exit_code == 0 and res.stdout.strip() == "ok" and res.duration_ms >= 0
+
+
+def test_spec_templates_and_required_sections_checker(tmp_path: Path) -> None:
+    tpl = load_standard_doc("spec_templates")
+    for token in ("产品背景与目标", "功能边界", "异常情况", "总架构.md"):
+        assert token in tpl
+
+    repo_root = Path(__file__).resolve().parents[2]
+    assert check_spec_required_sections(repo_root).passed
+
+    spec = tmp_path / "spec"
+    (spec / "tech").mkdir(parents=True)
+    (spec / "产品总说明.md").write_text("# 产品\n## 1. 术语\n", encoding="utf-8")
+    (spec / "功能_演示.md").write_text("# 演示\n## 1. 规则\n", encoding="utf-8")
+    (spec / "tech/总架构.md").write_text("# 架构\n## 1. 杂项\n", encoding="utf-8")
+    (spec / "tech/技01_演示.md").write_text("# 技01\n## 1. 杂项\n", encoding="utf-8")
+
+    rep = check_spec_required_sections(tmp_path)
+    assert not rep.passed
+    assert all(item.code == "SPEC_MISSING_REQUIRED_SECTION" for item in rep.items)
+    locs = {item.location for item in rep.items}
+    assert locs == {
+        "spec/产品总说明.md",
+        "spec/功能_演示.md",
+        "spec/tech/总架构.md",
+        "spec/tech/技01_演示.md",
+    }
+
+
+def test_pytest_report_hook_and_junit_nodeid_parsing(tmp_path: Path) -> None:
+    class _Item:
+        def __init__(self, nodeid: str) -> None:
+            self.nodeid = nodeid
+            self.user_properties: list[tuple[str, object]] = [(PYTEST_NODEID_PROPERTY, "stale")]
+
+    item = _Item("tests/qa/test_demo.py::test_exact[param]")
+    pytest_collection_modifyitems([item])
+    assert item.user_properties == [
+        (PYTEST_NODEID_PROPERTY, "tests/qa/test_demo.py::test_exact[param]")
+    ]
+
+    xml_path = tmp_path / "junit.xml"
+    xml_path.write_text(
+        '<testsuite tests="1" failures="0" errors="0" skipped="0">'
+        '<testcase classname="tests.qa.test_demo" name="test_exact[param]">'
+        "<properties>"
+        '<property name="workflow_loop_nodeid" value="tests/qa/test_demo.py::test_exact[param]"/>'
+        "</properties></testcase></testsuite>",
+        encoding="utf-8",
+    )
+    parsed = parse_junit_xml_report(xml_path, "")
+    assert parsed.executed_count == 1
+    assert parsed.skipped_count == 0
+    assert "tests/qa/test_demo.py::test_exact[param]" in parsed.executed_targets

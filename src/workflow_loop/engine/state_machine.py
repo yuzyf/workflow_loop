@@ -23,7 +23,9 @@ from workflow_loop.domains.ledger.closure import (
     check_human_acceptance_ready,
     finalize_and_cleanup,
     record_human_acceptance,
+    verify_full_closure,
 )
+from workflow_loop.domains.ledger.impl_gate import capture_hard_lock_snapshot
 from workflow_loop.domains.spike.manager import load_spike_ledger, register_reusable_spikes
 from workflow_loop.engine.delivery_flow import (
     describe_terminal_or_light_step,
@@ -217,6 +219,11 @@ def _apply_gate_side_effects(
         return state
     if gate == GateId.FINAL:
         current_digest = vcs.compute_tree_digest(root, exclude_prefixes=("tests/", "spec/"))
+        closure = verify_full_closure(run_dir, current_digest)
+        if not closure.passed:
+            raise WorkflowError(
+                "FINAL_CLOSURE_BLOCKED", f"终验闭合校验未通过或源码已变动：{closure.to_dict()}"
+            )
         check = check_human_acceptance_ready(run_dir, current_digest)
         if not check.passed:
             raise WorkflowError(
@@ -256,12 +263,17 @@ def _lock_ac_and_capture_first_impl_baseline(
     report = write_tasks_plan(run_dir / "tasks.json", slices, ac_ids)
     if not report.passed:
         raise WorkflowError("SLICE_PLAN_INVALID", f"切片覆盖校验失败：{report.to_dict()}")
-    locked = (*state.hard_locked_paths, f".workflow_loop/runs/{state.run_id}/acceptance.json")
+    locked = tuple(
+        dict.fromkeys(
+            (*state.hard_locked_paths, f".workflow_loop/runs/{state.run_id}/acceptance.json")
+        )
+    )
+    capture_hard_lock_snapshot(root, locked, run_dir / "hard_lock_snapshot.json")
     return replace(
         state,
         impl_entry_baseline_id=baseline_id,
         current_slice_id=slices[0].slice_id,
-        hard_locked_paths=tuple(dict.fromkeys(locked)),
+        hard_locked_paths=locked,
     )
 
 
@@ -294,7 +306,7 @@ def advance_next(
         state = resume_from_wait(state)
         save_session(root, state)
     if state.active_ticket is not None and state.active_ticket.prompt_id == "role.spiker.verify":
-        return verify_active_spike_ticket(root, run_dir, state)
+        return verify_active_spike_ticket(root, run_dir, state, vcs)
     return _dispatch_current_node(root, run_dir, state, vcs, process_port, os_rt)
 
 

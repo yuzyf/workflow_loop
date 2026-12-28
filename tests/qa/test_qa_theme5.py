@@ -282,6 +282,10 @@ def test_t5_tc04_doc_sync_closure_and_plain_report(tmp_path: Path) -> None:
         },
     )
     atomic_write_json(
+        run_dir / "test_runs/1.json",
+        {"tc_id": "TC-01", "passed": True, "code_digest": "d-ok"},
+    )
+    atomic_write_json(
         run_dir / "test_runs/active_passes.json",
         {"schema_version": 2, "passes": {"TC-01": "1.json"}},
     )
@@ -299,7 +303,12 @@ def test_t5_tc04_doc_sync_closure_and_plain_report(tmp_path: Path) -> None:
     )
     atomic_write_json(
         run_dir / "doc_sync_summary.json",
-        {"updated_docs": ["spec/tech/技01.md"], "summary": "已回填"},
+        {
+            "ticket_id": "tk-doc01",
+            "updated_docs": ["spec/tech/技01.md"],
+            "removed_future_phrases": True,
+            "summary": "已回填真实路径",
+        },
     )
     assert verify_full_closure(run_dir, "d-ok").passed
     report_text = generate_delivery_report(run_dir, "cl_r", "交付 v2.0").read_text(encoding="utf-8")
@@ -339,7 +348,31 @@ def test_t5_tc05_human_accept_cleanup_and_retry(tmp_path: Path) -> None:
         run_dir / "acceptance.json",
         {"ticket_id": "t", "criteria": [{"ac_id": "AC-05", "mode": "mixed"}]},
     )
-    digest = vcs.compute_tree_digest(tmp_path)
+    digest = vcs.compute_tree_digest(tmp_path, exclude_prefixes=("tests/", "spec/"))
+    atomic_write_json(
+        run_dir / "test_plan.json",
+        {
+            "ticket_id": "tk-tp05",
+            "full_test_entry": ["pytest"],
+            "test_cases": [{"tc_id": "TC-05", "ac_ids": ["AC-05"]}],
+        },
+    )
+    atomic_write_json(
+        run_dir / "test_runs/TC-05.json",
+        {"tc_id": "TC-05", "passed": True, "code_digest": digest},
+    )
+    atomic_write_json(
+        run_dir / "test_runs/active_passes.json",
+        {"schema_version": 2, "passes": {"TC-05": "TC-05.json"}},
+    )
+    atomic_write_json(
+        run_dir / "review.json",
+        {"ticket_id": "tk-r05", "code_digest": digest, "blocking_issues": [], "summary": "通过"},
+    )
+    atomic_write_json(
+        run_dir / "regression.json",
+        {"passed": True, "status": "passed", "reason": "全绿", "code_digest": digest},
+    )
     record_human_acceptance(run_dir, "AC-05", "fail", "报告还不够直白", digest)
     assert not check_human_acceptance_ready(run_dir, digest).passed
     rec = record_human_acceptance(run_dir, "AC-05", "pass", "报告清晰易懂无黑话", digest)

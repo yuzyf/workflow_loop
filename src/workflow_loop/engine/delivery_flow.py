@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import cast
 
 from workflow_loop.core.atomic_io import read_json_object
-from workflow_loop.core.errors import CheckReport
+from workflow_loop.core.errors import CheckReport, merge_reports
 from workflow_loop.core.models import (
     DispatchTicket,
     FailureClass,
@@ -16,7 +16,13 @@ from workflow_loop.core.models import (
     SessionState,
 )
 from workflow_loop.core.ports import OsRuntimePort, ProcessPort, VcsPort
-from workflow_loop.domains.ledger.closure import verify_doc_sync, verify_full_closure
+from workflow_loop.domains.ledger.artifacts import verify_ticketed_json_artifact
+from workflow_loop.domains.ledger.closure import (
+    verify_doc_sync,
+    verify_doc_sync_summary,
+    verify_full_closure,
+)
+from workflow_loop.domains.ledger.impl_gate import refresh_hard_lock_paths
 from workflow_loop.domains.report.generator import generate_delivery_report
 from workflow_loop.domains.test_runner.planner import verify_test_only_changes, verify_test_plan
 from workflow_loop.domains.test_runner.regression import run_final_regression
@@ -84,36 +90,52 @@ def step_test_run(
     """Drive isolated QA test authoring and real shell-free argv test execution."""
     if state.sub_phase == "execute_tests":
         return _execute_registered_tests(root, run_dir, state, vcs, process_port, os_rt)
-    out_rel = f".workflow_loop/runs/{state.run_id}/test_registration.json"
     if state.active_ticket is None:
-        vcs.save_checkpoint(root, run_dir / "checkpoints/_before_qa_write")
-        req = WorkOrderRequest(
-            prompt_id="role.qa.write_tests",
-            role=RoleId.QA,
-            permission=PermissionTier.WRITE_TESTS_ONLY,
-            variables={
-                "test_plan_path": f".workflow_loop/runs/{state.run_id}/test_plan.json",
-                "tests_dir": "tests/",
-                "output_path": out_rel,
-            },
-            expected_output_path=out_rel,
-        )
-        _, ticket = issue_subagent_work_order(root, state, req, vcs)
-        return ticket
+        return _dispatch_qa_write_tests(root, run_dir, state, vcs)
     diff = vcs.diff_since_baseline(root, run_dir / "checkpoints/_before_qa_write")
     guard = verify_test_only_changes(diff.all_changed)
     if not guard.passed:
         return trigger_bounded_repair(
             root, run_dir, state, vcs, FailureClass.RULE_C, str(guard.to_dict()), diff.code_digest
         )
-    reg_path = run_dir / "test_registration.json"
-    if not reg_path.is_file() or (
-        str(read_json_object(reg_path).get("ticket_id", "")) != state.active_ticket.ticket_id
-    ):
-        return _error_ticket(state, "缺少合法 test_registration.json 或编号不匹配。", "")
-    moved = replace(state, sub_phase="execute_tests", active_ticket=None)
+    reg_rep = verify_ticketed_json_artifact(
+        run_dir / "test_registration.json",
+        "test_registration.schema.json",
+        state.active_ticket.ticket_id,
+        check_name="test_registration",
+        missing_code="TEST_REGISTRATION_MISSING",
+        impact="测试登记核验未通过，阻断执行测试",
+        next_action="按 test_registration.schema.json 与当前 ticket_id 修正后重试",
+    )
+    if not reg_rep.passed:
+        return _write_diag_and_reset(
+            root, state, "test_registration.log", reg_rep, "dispatch_write_tests"
+        )
+    cleaned = clear_wait_fix_error(root, state, "test_registration.log")
+    moved = replace(cleaned, sub_phase="execute_tests", active_ticket=None)
     save_session(root, moved)
     return _execute_registered_tests(root, run_dir, moved, vcs, process_port, os_rt)
+
+
+def _dispatch_qa_write_tests(
+    root: Path, run_dir: Path, state: SessionState, vcs: VcsPort
+) -> DispatchTicket:
+    out_rel = f".workflow_loop/runs/{state.run_id}/test_registration.json"
+    vcs.save_checkpoint(root, run_dir / "checkpoints/_before_qa_write")
+    req = WorkOrderRequest(
+        prompt_id="role.qa.write_tests",
+        role=RoleId.QA,
+        permission=PermissionTier.WRITE_TESTS_ONLY,
+        variables={
+            "test_plan_path": f".workflow_loop/runs/{state.run_id}/test_plan.json",
+            "tests_dir": "tests/",
+            "output_path": out_rel,
+        },
+        expected_output_path=out_rel,
+        retry_error_log=f".workflow_loop/runs/{state.run_id}/errors/test_registration.log",
+    )
+    _, ticket = issue_subagent_work_order(root, state, req, vcs)
+    return ticket
 
 
 def _execute_registered_tests(
@@ -126,7 +148,9 @@ def _execute_registered_tests(
 ) -> DispatchTicket:
     plan = read_json_object(run_dir / "test_plan.json")
     cases = cast(list[dict[str, object]], plan.get("test_cases", []))
-    code_digest = state.code_digest or vcs.compute_tree_digest(root)
+    code_digest = state.code_digest or vcs.compute_tree_digest(
+        root, exclude_prefixes=("tests/", "spec/")
+    )
     test_digest = vcs.compute_tree_digest(root)
     failures: list[str] = []
     for tc in cases:
@@ -146,9 +170,7 @@ def _execute_registered_tests(
     if failures:
         joined = "\n".join(failures)
         cls = classify_failure(joined)
-        return trigger_bounded_repair(
-            root, run_dir, replace(state, current_node="impl"), vcs, cls, joined, code_digest
-        )
+        return trigger_bounded_repair(root, run_dir, state, vcs, cls, joined, code_digest)
     moved = replace(
         state, current_node="regression", sub_phase="run_regression", active_ticket=None
     )
@@ -176,9 +198,7 @@ def step_regression_and_doc_sync(
     if not reg.passed:
         raw = reg.raw_output or reg.reason
         cls = classify_failure(raw)
-        return trigger_bounded_repair(
-            root, run_dir, replace(state, current_node="impl"), vcs, cls, raw, prod_digest
-        )
+        return trigger_bounded_repair(root, run_dir, state, vcs, cls, raw, prod_digest)
     moved = replace(
         state,
         current_node="doc_sync",
@@ -205,7 +225,7 @@ def _step_doc_sync(
             permission=PermissionTier.WRITE_SPEC_ONLY,
             variables={
                 "changes_path": f".workflow_loop/runs/{state.run_id}/changes.json",
-                "tech_deviations": "按真实落地代码回填路径并清除过时计划性表述",
+                "tech_deviations": _collect_impl_tech_deviations(run_dir),
                 "spec_tech_dir": "spec/tech/",
                 "output_path": out_rel,
             },
@@ -215,13 +235,17 @@ def _step_doc_sync(
         _, ticket = issue_subagent_work_order(root, state, req, vcs)
         return ticket
     diff = vcs.diff_since_baseline(root, run_dir / "checkpoints/_before_doc_sync")
-    sync_rep = verify_doc_sync(root, diff.all_changed)
+    summary_rep = verify_doc_sync_summary(
+        run_dir / "doc_sync_summary.json", state.active_ticket.ticket_id
+    )
+    sync_rep = merge_reports("doc_sync", (summary_rep, verify_doc_sync(root, diff.all_changed)))
     if not sync_rep.passed:
         return _write_diag_and_reset(root, state, "doc_sync.log", sync_rep, "dispatch_doc_sync")
     prod_digest = vcs.compute_tree_digest(root, exclude_prefixes=("tests/", "spec/"))
     closure_rep = verify_full_closure(run_dir, prod_digest)
     if not closure_rep.passed:
         return _write_diag_and_reset(root, state, "doc_sync.log", closure_rep, "dispatch_doc_sync")
+    refresh_hard_lock_paths(root, run_dir / "hard_lock_snapshot.json", ("spec/tech/总架构.md",))
     cleaned = clear_wait_fix_error(root, state, "doc_sync.log")
     generate_delivery_report(run_dir, state.run_id, f"{state.strategy.value} 交付")
     moved = replace(
@@ -231,6 +255,23 @@ def _step_doc_sync(
     return _stop_ticket(
         moved, "final", "文档同步、全账本编号闭合与单页 report.md 已就绪，请审阅停车④。"
     )
+
+
+def _collect_impl_tech_deviations(run_dir: Path) -> str:
+    plan_paths = [run_dir / "impl_plan.json"]
+    plans_dir = run_dir / "impl_plans"
+    if plans_dir.is_dir():
+        plan_paths.extend(sorted(plans_dir.glob("*.json")))
+    deviations: list[str] = []
+    for path in plan_paths:
+        if not path.is_file():
+            continue
+        raw = cast(list[object], read_json_object(path).get("tech_deviations", []))
+        deviations.extend(str(item).strip() for item in raw if str(item).strip())
+    unique = tuple(dict.fromkeys(deviations))
+    if unique:
+        return "；".join(unique)
+    return "无额外技术偏差，按真实落地代码回填路径并清除过时计划性表述"
 
 
 def _write_diag_and_reset(
@@ -245,19 +286,6 @@ def _write_diag_and_reset(
     )
     save_session(root, updated)
     return ticket
-
-
-def _error_ticket(state: SessionState, summary: str, log_rel: str) -> DispatchTicket:
-    return DispatchTicket(
-        action="wait_fix",
-        run_id=state.run_id,
-        current_node=state.current_node,
-        sub_phase=state.sub_phase,
-        summary=summary,
-        next_cli="workflow next --json",
-        handoff_path=f".workflow_loop/runs/{state.run_id}/handoff.md",
-        error_log_path=log_rel,
-    )
 
 
 def _stop_ticket(state: SessionState, stop_id: str, summary: str) -> DispatchTicket:

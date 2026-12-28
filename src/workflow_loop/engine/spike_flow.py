@@ -2,11 +2,9 @@
 
 from __future__ import annotations
 
-import json
 from dataclasses import replace
 from pathlib import Path
 
-from workflow_loop.core.atomic_io import atomic_write_text
 from workflow_loop.core.errors import WorkflowError
 from workflow_loop.core.models import (
     DispatchTicket,
@@ -21,6 +19,7 @@ from workflow_loop.domains.spike.manager import (
     verify_spike_conclusion,
 )
 from workflow_loop.engine.dispatcher import WorkOrderRequest, issue_subagent_work_order
+from workflow_loop.engine.repair import clear_wait_fix_error, record_wait_fix_failure
 from workflow_loop.engine.session import append_journal, load_active_session, save_session
 
 _ALLOWED_SPIKE_NODES = frozenset({"init_design", "spec", "ac"})
@@ -61,33 +60,42 @@ def dispatch_spike_task(
             "output_path": out_rel,
         },
         expected_output_path=out_rel,
+        retry_error_log=f".workflow_loop/runs/{state.run_id}/errors/spike_{cleaned_id}.log",
     )
     _, ticket = issue_subagent_work_order(root, state, req, vcs)
     return ticket
 
 
-def verify_active_spike_ticket(root: Path, run_dir: Path, state: SessionState) -> DispatchTicket:
-    """Verify active `role.spiker.verify` output and hygiene, registering reusable spikes."""
+def verify_active_spike_ticket(
+    root: Path,
+    run_dir: Path,
+    state: SessionState,
+    vcs: VcsPort,
+) -> DispatchTicket:
+    """Verify active `role.spiker.verify` isolation, identity, hygiene, and 3-retry circuit."""
     ticket = state.active_ticket
     assert ticket is not None
     conclusion_path = root / ticket.expected_output_path
     spike_id = conclusion_path.stem.removeprefix("spike_conclusion_")
     spike_dir = root / ".workflow_loop/spike_tmp" / state.run_id / spike_id
-    rep, data = verify_spike_conclusion(root, run_dir, conclusion_path, ticket.ticket_id, spike_dir)
+    after_digest = vcs.compute_tree_digest(root)
+    rep, data = verify_spike_conclusion(
+        root,
+        run_dir,
+        conclusion_path,
+        ticket.ticket_id,
+        spike_dir,
+        expected_spike_id=spike_id,
+        before_tree_digest=ticket.before_tree_digest,
+        after_tree_digest=after_digest,
+    )
+    log_name = f"spike_{spike_id}.log"
     if not rep.passed:
-        log_rel = f".workflow_loop/runs/{state.run_id}/errors/spike_{spike_id}.log"
-        atomic_write_text(root / log_rel, json.dumps(rep.to_dict(), ensure_ascii=False, indent=2))
-        return DispatchTicket(
-            action="wait_fix",
-            run_id=state.run_id,
-            current_node=state.current_node,
-            sub_phase=state.sub_phase,
-            summary=f"穿刺 {spike_id} 核验发现 {len(rep.items)} 项问题，请按错误日志修正。",
-            next_cli="workflow next --json",
-            handoff_path=f".workflow_loop/runs/{state.run_id}/handoff.md",
-            error_log_path=log_rel,
-        )
-    cleared = replace(state, active_ticket=None, progress_seq=state.progress_seq + 1)
+        updated, wait_ticket = record_wait_fix_failure(root, state, log_name, rep)
+        save_session(root, updated)
+        return wait_ticket
+    cleaned = clear_wait_fix_error(root, state, log_name)
+    cleared = replace(cleaned, active_ticket=None, progress_seq=cleaned.progress_seq + 1)
     save_session(root, cleared)
     append_journal(
         run_dir, "spike_verified", {"spike_id": spike_id, "reusable": bool(data.get("reusable"))}

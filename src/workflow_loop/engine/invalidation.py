@@ -8,7 +8,8 @@ from typing import cast
 
 from workflow_loop.core.atomic_io import atomic_write_json, read_json_object
 from workflow_loop.core.errors import WorkflowError
-from workflow_loop.core.models import RunStatus, SessionState
+from workflow_loop.core.models import RunStatus, SessionState, StrategyId
+from workflow_loop.domains.ledger.impl_gate import refresh_hard_lock_paths
 from workflow_loop.engine.session import append_journal, load_active_session, save_session
 
 NODE_ORDER: tuple[str, ...] = (
@@ -16,12 +17,33 @@ NODE_ORDER: tuple[str, ...] = (
     "spec",
     "ac",
     "impl",
-    "review",
     "test_plan",
     "test_run",
+    "regression",
     "doc_sync",
     "final_accept",
 )
+
+_GATE_OWNER_NODE: dict[str, str] = {
+    "init_entries": "init_design",
+    "init_baseline": "init_design",
+    "design": "spec",
+    "ac": "ac",
+    "test_plan": "test_plan",
+    "final": "final_accept",
+}
+
+_RETURN_ENTRY_SUB_PHASE: dict[str, str] = {
+    "init_design": "dispatch_explore",
+    "spec": "co_create_spec",
+    "ac": "dispatch_draft_ac",
+    "impl": "dispatch_impl",
+    "test_plan": "dispatch_review_tests",
+    "test_run": "dispatch_write_tests",
+    "regression": "run_regression",
+    "doc_sync": "dispatch_doc_sync",
+    "final_accept": "wait_confirm_final",
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -79,13 +101,19 @@ def apply_return(
     state = load_active_session(project_root)
     run_dir = project_root.resolve() / ".workflow_loop/runs" / state.run_id
     _invalidate_scoped_ledgers(run_dir, scope_ids)
-    target_idx = NODE_ORDER.index(target_node)
-    kept_gates = _filter_confirmed_gates(state.confirmed_gates, target_idx)
+    kept_gates = filter_confirmed_gates_before(state.confirmed_gates, target_node)
+    next_sub = _entry_sub_phase_for_return(target_node, state.strategy)
+    next_slice = _reset_slice_for_return(run_dir, target_node, state.current_slice_id)
+    if state.current_node == "doc_sync" and NODE_ORDER.index(target_node) > NODE_ORDER.index("ac"):
+        refresh_hard_lock_paths(
+            project_root, run_dir / "hard_lock_snapshot.json", ("spec/tech/总架构.md",)
+        )
     updated = replace(
         state,
         status=RunStatus.ACTIVE,
         current_node=target_node,
-        sub_phase="entry",
+        sub_phase=next_sub,
+        current_slice_id=next_slice,
         confirmed_gates=kept_gates,
         active_ticket=None,
     )
@@ -124,7 +152,7 @@ def _compute_scoped_impact(
     target_node: str,
     scope_ids: tuple[str, ...],
 ) -> tuple[tuple[str, ...], tuple[str, ...]]:
-    scope_set = set(scope_ids)
+    scope_set = _expand_scope_ids(run_dir, scope_ids)
     invalidated: list[str] = [f"环节进度回拨至 {target_node}"]
     preserved: list[str] = []
     if state.impl_entry_baseline_id:
@@ -149,7 +177,7 @@ def _compute_scoped_impact(
 
 
 def _invalidate_scoped_ledgers(run_dir: Path, scope_ids: tuple[str, ...]) -> None:
-    scope_set = set(scope_ids)
+    scope_set = _expand_scope_ids(run_dir, scope_ids)
     passes_path = run_dir / "test_runs/active_passes.json"
     if passes_path.is_file():
         data = read_json_object(passes_path)
@@ -170,6 +198,37 @@ def _invalidate_scoped_ledgers(run_dir: Path, scope_ids: tuple[str, ...]) -> Non
         atomic_write_json(rec_path, {"schema_version": 2, "records": recs})
 
 
+def _expand_scope_ids(run_dir: Path, scope_ids: tuple[str, ...]) -> set[str]:
+    if not scope_ids or "ALL" in scope_ids:
+        return {"ALL"}
+    expanded = set(scope_ids)
+    _expand_bugs_to_acs(run_dir / "acceptance.json", expanded)
+    _expand_acs_to_tcs(run_dir / "test_plan.json", expanded)
+    return expanded
+
+
+def _expand_bugs_to_acs(ac_path: Path, expanded: set[str]) -> None:
+    if not ac_path.is_file():
+        return
+    rows = cast(list[dict[str, object]], read_json_object(ac_path).get("criteria", []))
+    for row in rows:
+        bug_id = str(row.get("bug_id", "")).strip()
+        ac_id = str(row.get("ac_id", "")).strip()
+        if bug_id and ac_id and _matches_scope(bug_id, expanded):
+            expanded.add(ac_id)
+
+
+def _expand_acs_to_tcs(plan_path: Path, expanded: set[str]) -> None:
+    if not plan_path.is_file():
+        return
+    cases = cast(list[dict[str, object]], read_json_object(plan_path).get("test_cases", []))
+    for tc in cases:
+        tc_id = str(tc.get("tc_id", "")).strip()
+        ac_ids = [str(x).strip() for x in cast(list[object], tc.get("ac_ids", []))]
+        if tc_id and any(_matches_scope(ac_id, expanded) for ac_id in ac_ids):
+            expanded.add(tc_id)
+
+
 def _matches_scope(item_id: str, scope_set: set[str]) -> bool:
     if not scope_set or "ALL" in scope_set:
         return True
@@ -179,13 +238,34 @@ def _matches_scope(item_id: str, scope_set: set[str]) -> bool:
     )
 
 
-def _filter_confirmed_gates(gates: tuple[str, ...], target_idx: int) -> tuple[str, ...]:
-    gate_node_idx = {
-        "init_entries": 0,
-        "init_baseline": 0,
-        "design": 1,
-        "ac": 2,
-        "test_plan": 5,
-        "final": 8,
-    }
-    return tuple(g for g in gates if gate_node_idx.get(g, 99) < target_idx)
+def _entry_sub_phase_for_return(target_node: str, strategy: StrategyId) -> str:
+    if target_node == "ac" and strategy == StrategyId.BUGFIX:
+        return "dispatch_reproduce_bug"
+    return _RETURN_ENTRY_SUB_PHASE.get(target_node, "entry")
+
+
+def _reset_slice_for_return(run_dir: Path, target_node: str, current_slice_id: str) -> str:
+    target_idx = NODE_ORDER.index(target_node)
+    impl_idx = NODE_ORDER.index("impl")
+    if target_idx < impl_idx:
+        return ""
+    if target_idx > impl_idx:
+        return current_slice_id
+    tasks_path = run_dir / "tasks.json"
+    if tasks_path.is_file():
+        slices = cast(list[dict[str, object]], read_json_object(tasks_path).get("slices", []))
+        if slices and slices[0].get("slice_id"):
+            return str(slices[0]["slice_id"])
+    return "S01"
+
+
+def filter_confirmed_gates_before(gates: tuple[str, ...], target_node: str) -> tuple[str, ...]:
+    """Keep only confirmed gates owned by nodes strictly earlier than target_node."""
+    if target_node not in NODE_ORDER:
+        return gates
+    target_idx = NODE_ORDER.index(target_node)
+    return tuple(
+        g
+        for g in gates
+        if (owner := _GATE_OWNER_NODE.get(g)) is not None and NODE_ORDER.index(owner) < target_idx
+    )

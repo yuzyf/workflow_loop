@@ -9,6 +9,8 @@ from typing import cast
 
 from workflow_loop.core.atomic_io import atomic_write_json, read_json_object
 from workflow_loop.core.errors import CheckReport, DiagnosticItem, DiagnosticSeverity, WorkflowError
+from workflow_loop.core.path_guard import resolve_in_root
+from workflow_loop.domains.ledger.artifacts import verify_ticketed_json_artifact
 from workflow_loop.domains.spec_checker.drawio_checker import check_drawio_directory
 from workflow_loop.domains.spec_checker.link_checker import check_spec_links_and_coverage
 from workflow_loop.domains.spec_checker.section_checker import check_spec_required_sections
@@ -45,24 +47,52 @@ def verify_doc_sync(
     return CheckReport(check_name="doc_sync", items=tuple(items))
 
 
+def verify_doc_sync_summary(summary_path: Path, expected_ticket_id: str) -> CheckReport:
+    """Validate doc_sync_summary.json against schema and match the active ticket_id."""
+    return verify_ticketed_json_artifact(
+        summary_path,
+        "doc_sync_summary.schema.json",
+        expected_ticket_id,
+        check_name="doc_sync_summary",
+        missing_code="DOC_SYNC_SUMMARY_MISSING",
+        impact="终验闭合校验未通过，禁止收工",
+        next_action="补齐或重跑对应环节证据后再执行确认",
+    )
+
+
 def verify_full_closure(
     run_dir: Path,
     current_code_digest: str,
 ) -> CheckReport:
     """Check rigid ID closure across AC -> TC -> test_runs -> review -> regression."""
     items: list[DiagnosticItem] = []
-    ac_data = read_json_object(run_dir / "acceptance.json")
-    plan_data = read_json_object(run_dir / "test_plan.json")
-    review_data = read_json_object(run_dir / "review.json")
-    reg_data = read_json_object(run_dir / "regression.json")
+    required = ("acceptance.json", "test_plan.json", "review.json", "regression.json")
+    loaded: dict[str, dict[str, object]] = {}
+    for name in required:
+        target = run_dir / name
+        if not target.is_file():
+            items.append(_close_err("CLOSURE_ARTIFACT_MISSING", name, f"存在 {name}", "文件缺失"))
+            continue
+        loaded[name] = read_json_object(target)
+    if items:
+        return CheckReport(check_name="ledger_closure", items=tuple(items))
     passes_path = run_dir / "test_runs/active_passes.json"
     passes = (
         cast(dict[str, object], read_json_object(passes_path).get("passes", {}))
         if passes_path.is_file()
         else {}
     )
-    _check_review_and_regression(review_data, reg_data, current_code_digest, items)
-    _check_ac_tc_pass_closure(ac_data, plan_data, passes, items)
+    _check_review_and_regression(
+        loaded["review.json"], loaded["regression.json"], current_code_digest, items
+    )
+    _check_ac_tc_pass_closure(
+        run_dir,
+        loaded["acceptance.json"],
+        loaded["test_plan.json"],
+        passes,
+        current_code_digest,
+        items,
+    )
     return CheckReport(check_name="ledger_closure", items=tuple(items))
 
 
@@ -97,9 +127,11 @@ def _check_review_and_regression(
 
 
 def _check_ac_tc_pass_closure(
+    run_dir: Path,
     ac_data: dict[str, object],
     plan_data: dict[str, object],
     passes: dict[str, object],
+    current_code_digest: str,
     items: list[DiagnosticItem],
 ) -> None:
     ac_to_tcs: dict[str, list[str]] = {}
@@ -116,12 +148,77 @@ def _check_ac_tc_pass_closure(
             items.append(_close_err("CLOSURE_AC_NO_TC", ac_id, "至少绑定 1 条 TC", "无对应 TC"))
             continue
         for tc_id in tcs:
-            if tc_id not in passes:
-                items.append(
-                    _close_err(
-                        "CLOSURE_TC_NOT_PASSED", tc_id, "具备有效真跑通过记录", "缺失或已失效"
-                    )
-                )
+            _verify_single_tc_pass_record(run_dir, tc_id, passes, current_code_digest, items)
+
+
+def _verify_single_tc_pass_record(
+    run_dir: Path,
+    tc_id: str,
+    passes: dict[str, object],
+    current_code_digest: str,
+    items: list[DiagnosticItem],
+) -> None:
+    record_name = passes.get(tc_id)
+    if not isinstance(record_name, str) or not record_name.strip():
+        items.append(
+            _close_err("CLOSURE_TC_NOT_PASSED", tc_id, "具备有效真跑通过记录", "缺失或已失效")
+        )
+        return
+    try:
+        record_path = resolve_in_root(run_dir / "test_runs", record_name)
+    except WorkflowError as exc:
+        items.append(
+            _close_err(
+                "CLOSURE_TC_RECORD_INVALID",
+                tc_id,
+                "测试记录路径必须位于 test_runs/ 内",
+                f"非法测试记录路径 {record_name!r}：{exc.message}",
+            )
+        )
+        return
+    if not record_path.is_file():
+        items.append(
+            _close_err(
+                "CLOSURE_TC_RECORD_MISSING",
+                tc_id,
+                f"存在真实测试记录 test_runs/{record_name}",
+                "测试记录文件缺失",
+            )
+        )
+        return
+    rec = read_json_object(record_path)
+    _check_tc_record_payload(tc_id, rec, current_code_digest, items)
+
+
+def _check_tc_record_payload(
+    tc_id: str,
+    rec: dict[str, object],
+    current_code_digest: str,
+    items: list[DiagnosticItem],
+) -> None:
+    actual_tc_id = str(rec.get("tc_id", "")).strip()
+    if actual_tc_id != tc_id:
+        items.append(
+            _close_err(
+                "CLOSURE_TC_ID_MISMATCH",
+                tc_id,
+                f"测试记录 tc_id == {tc_id}",
+                f"记录归属不匹配（实际为 {actual_tc_id or '缺失'}）",
+            )
+        )
+    if not bool(rec.get("passed", False)):
+        items.append(
+            _close_err("CLOSURE_TC_NOT_PASSED", tc_id, "测试记录 passed == true", "记录未通过")
+        )
+    if str(rec.get("code_digest", "")) != current_code_digest:
+        items.append(
+            _close_err(
+                "CLOSURE_TC_STALE_DIGEST",
+                tc_id,
+                f"绑定最新代码指纹 {current_code_digest[:12]}",
+                f"记录指纹已过期（{str(rec.get('code_digest', ''))[:12]}）",
+            )
+        )
 
 
 def record_human_acceptance(

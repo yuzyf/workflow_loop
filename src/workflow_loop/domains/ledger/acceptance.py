@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
@@ -13,6 +14,8 @@ from workflow_loop.core.schema_validator import load_builtin_schema, validate_js
 from workflow_loop.domains.spec_checker.link_checker import extract_explicit_anchors
 
 _VAGUE_PHRASES = ("功能正常", "正确处理", "符合预期", "工作正常", "正常运行")
+_RULE_ANCHOR_RE = re.compile(r"^r-\d+$", re.IGNORECASE)
+_INLINE_ANCHOR_RE = re.compile(r'<a\s+id=["\']([^"\']+)["\']\s*>', re.IGNORECASE)
 MIN_SLICE_FILES = 3
 MAX_SLICE_FILES = 6
 
@@ -70,15 +73,101 @@ def verify_spec_challenge(
         )
     blocking = cast(list[object], data.get("blocking_issues", []))
     if blocking:
+        details = _summarize_blocking_issues(blocking)
         items.append(
             _ledger_err(
                 "CHALLENGE_BLOCKING_ISSUES",
                 str(report_path),
                 "blocking_issues 数量为 0",
-                f"尚有 {len(blocking)} 项未解决阻断矛盾",
+                f"尚有 {len(blocking)} 项未解决阻断矛盾：{details}",
             )
         )
     return CheckReport(check_name="spec_challenge", items=tuple(items))
+
+
+def _summarize_blocking_issues(blocking: list[object]) -> str:
+    parts: list[str] = []
+    for raw in blocking[:3]:
+        if isinstance(raw, dict):
+            loc, prob = str(raw.get("location", "")).strip(), str(raw.get("problem", "")).strip()
+            parts.append(f"{loc}:{prob}" if loc else prob)
+        else:
+            parts.append(str(raw))
+    return "; ".join(p for p in parts if p) or "存在未解阻断项"
+
+
+def check_bug_reproduce_coverage(
+    report_path: Path,
+    required_bug_ids: tuple[str, ...],
+) -> tuple[CheckReport, tuple[str, ...]]:
+    """Check bug_reproduce.json covers every bug_id and flag any product-rule change."""
+    bugs = cast(list[dict[str, object]], read_json_object(report_path).get("bugs", []))
+    reported_ids = {str(row.get("bug_id", "")).strip() for row in bugs}
+    items = [
+        _ledger_err("BUG_REPRODUCE_MISSING_ID", bid, f"复现报告覆盖 {bid}", f"遗漏缺陷 {bid}")
+        for bid in required_bug_ids
+        if bid not in reported_ids
+    ]
+    rule_change_ids = tuple(
+        str(row.get("bug_id", "")).strip()
+        for row in bugs
+        if bool(row.get("needs_product_rule_change", False))
+    )
+    return CheckReport(check_name="bug_reproduce_coverage", items=tuple(items)), rule_change_ids
+
+
+def collect_affected_rule_anchors(
+    project_root: Path,
+    baseline_dir: Path | None = None,
+    *,
+    include_all_when_unchanged: bool = True,
+) -> tuple[str, ...]:
+    """Collect `spec/功能_*.md#r-N` rule anchors affected since baseline (or all when unchanged)."""
+    root = project_root.resolve()
+    spec_dir = root / "spec"
+    if not spec_dir.is_dir():
+        return ()
+    feature_docs = sorted(spec_dir.glob("功能_*.md"))
+    blobs_dir = baseline_dir / "blobs" if baseline_dir is not None else None
+    has_baseline = blobs_dir is not None and blobs_dir.is_dir()
+    affected: list[str] = []
+    for doc in feature_docs:
+        rel = doc.relative_to(root).as_posix()
+        old_doc = blobs_dir / rel if has_baseline and blobs_dir is not None else None
+        affected.extend(_extract_doc_affected_anchors(doc, rel, old_doc))
+    if affected or not include_all_when_unchanged:
+        return tuple(dict.fromkeys(affected))
+    fallback = [
+        anchor
+        for doc in feature_docs
+        for anchor in _extract_doc_affected_anchors(doc, doc.relative_to(root).as_posix(), None)
+    ]
+    return tuple(dict.fromkeys(fallback))
+
+
+def _extract_doc_affected_anchors(doc: Path, rel: str, old_doc: Path | None) -> list[str]:
+    all_anchors = [
+        f"{rel}#{a}" for a in sorted(extract_explicit_anchors(doc)) if _RULE_ANCHOR_RE.match(a)
+    ]
+    if old_doc is None or not old_doc.is_file():
+        return all_anchors
+    new_text = doc.read_text(encoding="utf-8")
+    old_text = old_doc.read_text(encoding="utf-8")
+    if new_text == old_text:
+        return []
+    old_lines = _map_rule_anchor_lines(old_text)
+    new_lines = _map_rule_anchor_lines(new_text)
+    changed = [f"{rel}#{a}" for a, line in sorted(new_lines.items()) if old_lines.get(a) != line]
+    return changed or all_anchors
+
+
+def _map_rule_anchor_lines(text: str) -> dict[str, str]:
+    mapped: dict[str, str] = {}
+    for line in text.splitlines():
+        for anchor in _INLINE_ANCHOR_RE.findall(line):
+            if _RULE_ANCHOR_RE.match(anchor):
+                mapped[anchor] = line.strip()
+    return mapped
 
 
 def verify_acceptance_criteria(

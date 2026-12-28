@@ -66,6 +66,8 @@ def _register_core_subcommands(sub: argparse._SubParsersAction[argparse.Argument
     p_route.add_argument("--strategy", default="")
     p_route.add_argument("--confirm-clean", action="store_true")
     p_route.add_argument("--keep-spec", action="store_true")
+    p_route.add_argument("--touches-code-or-rules", action="store_true")
+    p_route.add_argument("--needs-product-rule-change", action="store_true")
     p_route.add_argument("--bug", action="append", default=[])
     p_route.add_argument("--reason", default="")
     p_route.add_argument("--json", action="store_true", dest="as_json")
@@ -127,6 +129,7 @@ def _register_lifecycle_subcommands(
     p_close = sub.add_parser("close-manual", help="写码后经用户原话授权提前收工")
     p_close.add_argument("--reason", required=True)
     p_close.add_argument("--code-design-note", default="")
+    p_close.add_argument("--confirm", action="store_true")
     p_close.add_argument("--json", action="store_true", dest="as_json")
 
 
@@ -226,6 +229,8 @@ def _handle_route_cmd(root: Path, args: argparse.Namespace) -> dict[str, object]
         opts = RouteOptions(
             confirm_clean=bool(args.confirm_clean),
             keep_spec=bool(args.keep_spec),
+            touches_code_or_rules=bool(args.touches_code_or_rules),
+            needs_product_rule_change=bool(args.needs_product_rule_change),
             bug_descriptions=tuple(str(b) for b in cast(list[object], args.bug)),
             manual_reason=str(args.reason),
         )

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import shlex
 import sys
 from pathlib import Path
 from typing import cast
@@ -228,7 +229,12 @@ def test_e2e_cli_from_scratch_full_pipeline_to_done(tmp_path: Path) -> None:
     )
     atomic_write_json(
         run_dir / "test_registration.json",
-        {"ticket_id": t_wt["ticket_id"], "registered_tcs": ["TC-01"], "summary": "已补测"},
+        {
+            "ticket_id": t_wt["ticket_id"],
+            "test_files": ["tests/test_calc.py"],
+            "registered_tc_ids": ["TC-01"],
+            "summary": "已补齐计算器自动化测试",
+        },
     )
     t_doc = _cli_json(tmp_path, "next")
     assert t_doc["action"] == "dispatch_subagent" and t_doc["role"] == "doc_sync"
@@ -240,7 +246,8 @@ def test_e2e_cli_from_scratch_full_pipeline_to_done(tmp_path: Path) -> None:
         {
             "ticket_id": t_doc["ticket_id"],
             "updated_docs": ["spec/tech/技01_计算.md"],
-            "summary": "已同步真实代码路径",
+            "removed_future_phrases": True,
+            "summary": "已同步真实代码路径并清除待实现词",
         },
     )
     stop4 = _cli_json(tmp_path, "next")
@@ -372,8 +379,9 @@ def test_spike_dispatch_rerun_ast_symbols_repair_links_doctor_and_clean(tmp_path
     # #1: spike dispatch -> verify reusable -> controlled historical rerun preview & execute
     t_sp = _cli_json(tmp_path, "next", "--spike-id", "SP-01", "--spike-question", "验证脚本可执行")
     assert t_sp["action"] == "dispatch_subagent" and t_sp["role"] == "spiker"
-    sp_dir = tmp_path / ".workflow_loop/spike_tmp" / run_id / "SP-01"
-    (sp_dir / "probe.py").write_text("print('spike ok')\n", encoding="utf-8")
+    sp_rel = f".workflow_loop/spike_tmp/{run_id}/SP-01"
+    probe_rel = f"{sp_rel}/probe.py"
+    (tmp_path / probe_rel).write_text("print('spike ok')\n", encoding="utf-8")
     atomic_write_json(
         run_dir / "spike_conclusion_SP-01.json",
         {
@@ -382,16 +390,17 @@ def test_spike_dispatch_rerun_ast_symbols_repair_links_doctor_and_clean(tmp_path
             "question": "验证脚本可执行",
             "conclusion": "脚本执行返回 0 且输出正常",
             "reusable": True,
-            "asset_dir": f".workflow_loop/spike_tmp/{run_id}/SP-01",
-            "run_command": "python3 probe.py",
+            "asset_dir": sp_rel,
+            "run_command": f"python3 {probe_rel}",
         },
     )
     verified = _cli_json(tmp_path, "next")
     assert verified["action"] == "continue" and "SP-01" in str(verified["summary"])
     rerun_pre = _cli_json(
-        tmp_path, "next", "--rerun-spike", "SP-01", "--", sys.executable, "probe.py"
+        tmp_path, "next", "--rerun-spike", "SP-01", "--", sys.executable, probe_rel
     )
     assert rerun_pre["requires_confirm"] is True
+    assert "--" in str(rerun_pre["next_cli"]) and probe_rel in str(rerun_pre["next_cli"])
     with pytest.raises(WorkflowError, match="禁止使用 -c"):
         _cli_json(
             tmp_path,
@@ -403,15 +412,10 @@ def test_spike_dispatch_rerun_ast_symbols_repair_links_doctor_and_clean(tmp_path
             "-c",
             "print(1)",
         )
-    rerun_ok = _cli_json(
-        tmp_path,
-        "next",
-        "--rerun-spike",
-        "SP-01",
-        "--confirm",
-        "--",
-        sys.executable,
-        "probe.py",
-    )
+    follow_tokens = shlex.split(str(rerun_pre["next_cli"]))[1:]
+    rerun_args = parse_cli_args(["--project-root", str(tmp_path), *follow_tokens])
+    rc, rerun_out = dispatch_command(rerun_args)
+    assert rc == 0
+    rerun_ok = cast(dict[str, object], json.loads(rerun_out))
     assert rerun_ok["passed"] is True and rerun_ok["exit_code"] == 0
     assert (run_dir / "spike_reruns/SP-01.json").is_file()

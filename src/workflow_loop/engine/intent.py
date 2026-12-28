@@ -235,8 +235,11 @@ def _build_confirmed_route_plan(
         strategy in {StrategyId.PRODUCT_CHANGE, StrategyId.BUGFIX} and not status.design_initialized
     )
     bug_ids = _assign_bug_ids(strategy, opts.bug_descriptions)
-    flags = (" --confirm-clean" if opts.confirm_clean else "") + (
-        " --keep-spec" if opts.keep_spec else ""
+    bug_flags = "".join(f" --bug-id {bug_id}" for bug_id in bug_ids)
+    flags = (
+        (" --confirm-clean" if opts.confirm_clean else "")
+        + (" --keep-spec" if opts.keep_spec else "")
+        + bug_flags
     )
     return {
         "stage": "route_confirmed",

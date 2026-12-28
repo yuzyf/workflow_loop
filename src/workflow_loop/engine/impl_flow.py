@@ -19,7 +19,7 @@ from workflow_loop.core.models import (
     SessionState,
 )
 from workflow_loop.core.ports import ProcessPort, VcsPort
-from workflow_loop.core.schema_validator import load_builtin_schema, validate_json_schema
+from workflow_loop.domains.ledger.artifacts import verify_ticketed_json_artifact
 from workflow_loop.domains.ledger.impl_gate import (
     DEFAULT_QUALITY_GATES,
     collect_changes,
@@ -29,7 +29,12 @@ from workflow_loop.domains.ledger.impl_gate import (
     verify_impl_plan,
 )
 from workflow_loop.engine.dispatcher import WorkOrderRequest, issue_subagent_work_order
-from workflow_loop.engine.repair import classify_failure, decide_repair_transition
+from workflow_loop.engine.repair import (
+    classify_failure,
+    clear_wait_fix_error,
+    decide_repair_transition,
+    record_wait_fix_failure,
+)
 from workflow_loop.engine.session import save_session
 
 
@@ -107,19 +112,24 @@ def _step_impl_slice(
             },
             expected_output_path=plan_rel,
             extra_standards=("code_general", "code_python"),
+            retry_error_log=f".workflow_loop/runs/{state.run_id}/errors/impl_plan.log",
         )
         _, ticket = issue_subagent_work_order(root, state, req, vcs)
         return ticket
     rep = verify_impl_plan(run_dir / "impl_plan.json", state.active_ticket.ticket_id, current_id)
     if not rep.passed:
-        return _write_diag_and_reset(root, state, "impl_plan.log", rep, "dispatch_impl")
+        return _persist_wait_fix(root, state, "impl_plan.log", rep, "dispatch_impl")
+    cleaned = clear_wait_fix_error(root, state, "impl_plan.log")
+    if len(slices) > 1:
+        plan_data = read_json_object(run_dir / "impl_plan.json")
+        atomic_write_json(run_dir / "impl_plans" / f"{current_id}.json", plan_data)
     save_slice_checkpoint(root, run_dir, current_id, vcs)
     next_slice = _next_slice_id(slices, current_id)
     if next_slice:
-        moved = replace(state, current_slice_id=next_slice, active_ticket=None)
+        moved = replace(cleaned, current_slice_id=next_slice, active_ticket=None)
         save_session(root, moved)
         return _step_impl_slice(root, run_dir, moved, vcs, process_port)
-    moved = replace(state, sub_phase="run_quality_gates", active_ticket=None)
+    moved = replace(cleaned, sub_phase="run_quality_gates", active_ticket=None)
     save_session(root, moved)
     return _step_quality_gates(root, run_dir, moved, vcs, process_port)
 
@@ -224,25 +234,51 @@ def _step_repair(
     process_port: ProcessPort,
 ) -> DispatchTicket:
     if state.active_ticket is None:
-        return _dispatch_repair_order(root, state, vcs, "待修补缺陷", ".workflow_loop/runs/err.log")
-    rep_path = run_dir / "repair_report.json"
-    if not rep_path.is_file():
-        return DispatchTicket(
-            action="wait_fix",
-            run_id=state.run_id,
-            current_node=state.current_node,
-            sub_phase=state.sub_phase,
-            summary="缺少 repair_report.json，请实施员落盘修复报告后再继续。",
-            next_cli="workflow next --json",
-            handoff_path=f".workflow_loop/runs/{state.run_id}/handoff.md",
+        log_rel = _latest_repair_log_rel(root, state)
+        return _dispatch_repair_order(
+            root, state, vcs, "请先阅读错误日志并按根因定向修补缺陷", log_rel
         )
-    data = read_json_object(rep_path)
-    schema_rep = validate_json_schema(data, load_builtin_schema("repair_report.schema.json"))
-    if not schema_rep.passed or str(data.get("ticket_id", "")) != state.active_ticket.ticket_id:
-        return _write_diag_and_reset(root, state, "repair_check.log", schema_rep, "dispatch_repair")
-    moved = replace(state, sub_phase="run_quality_gates", active_ticket=None)
+    rep = verify_ticketed_json_artifact(
+        run_dir / "repair_report.json",
+        "repair_report.schema.json",
+        state.active_ticket.ticket_id,
+        check_name="repair_report",
+        missing_code="REPAIR_REPORT_MISSING",
+        impact="返修报告核验未通过，阻断进入质量门禁",
+        next_action="按当前返修派活单重新核对 ticket_id 与必填字段后落盘",
+    )
+    if not rep.passed:
+        return _persist_wait_fix(root, state, "repair_check.log", rep, "dispatch_repair")
+    cleaned = clear_wait_fix_error(root, state, "repair_check.log")
+    moved = replace(cleaned, sub_phase="run_quality_gates", active_ticket=None)
     save_session(root, moved)
     return _step_quality_gates(root, run_dir, moved, vcs, process_port)
+
+
+def _latest_repair_log_rel(root: Path, state: SessionState) -> str:
+    check_rel = f".workflow_loop/runs/{state.run_id}/errors/repair_check.log"
+    if (root / check_rel).is_file():
+        return check_rel
+    for entry in reversed(state.repair.history):
+        raw = str(entry.get("log_path", "")).strip()
+        if not raw:
+            continue
+        candidate = Path(raw)
+        rel = _to_rel_if_exists(root, candidate)
+        if rel:
+            return rel
+    atomic_write_text(root / check_rel, "待修补缺陷：请检查最近门禁、审查或测试失败输出。\n")
+    return check_rel
+
+
+def _to_rel_if_exists(root: Path, candidate: Path) -> str:
+    resolved = candidate.resolve() if candidate.is_absolute() else (root / candidate).resolve()
+    if not resolved.is_file():
+        return ""
+    try:
+        return resolved.relative_to(root.resolve()).as_posix()
+    except ValueError:
+        return ""
 
 
 def _dispatch_repair_order(
@@ -312,23 +348,15 @@ def _next_slice_id(slices: list[dict[str, object]], current_id: str) -> str:
     return ids[idx] if idx < len(ids) else ""
 
 
-def _write_diag_and_reset(
+def _persist_wait_fix(
     root: Path,
     state: SessionState,
     log_name: str,
     report: CheckReport,
     reset_sub: str,
 ) -> DispatchTicket:
-    log_rel = f".workflow_loop/runs/{state.run_id}/errors/{log_name}"
-    atomic_write_text(root / log_rel, json.dumps(report.to_dict(), ensure_ascii=False, indent=2))
-    save_session(root, replace(state, sub_phase=reset_sub, active_ticket=None))
-    return DispatchTicket(
-        action="wait_fix",
-        run_id=state.run_id,
-        current_node=state.current_node,
-        sub_phase=reset_sub,
-        summary=f"校验发现 {len(report.items)} 项问题，请按日志修正后重试。",
-        next_cli="workflow next --json",
-        handoff_path=f".workflow_loop/runs/{state.run_id}/handoff.md",
-        error_log_path=log_rel,
+    updated, ticket = record_wait_fix_failure(
+        root, state, log_name, report, reset_sub_phase=reset_sub
     )
+    save_session(root, updated)
+    return ticket

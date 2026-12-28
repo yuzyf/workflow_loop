@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shlex
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import cast
@@ -13,7 +14,7 @@ from workflow_loop.core.atomic_io import (
     sha256_text,
 )
 from workflow_loop.core.errors import CheckReport, DiagnosticItem, DiagnosticSeverity, WorkflowError
-from workflow_loop.core.path_guard import resolve_in_root
+from workflow_loop.core.path_guard import normalize_rel_path, resolve_in_root
 from workflow_loop.core.ports import ProcessPort
 from workflow_loop.core.schema_validator import load_builtin_schema, validate_json_schema
 
@@ -58,9 +59,22 @@ def verify_spike_conclusion(
     conclusion_path: Path,
     expected_ticket_id: str,
     spike_dir: Path,
+    *,
+    expected_spike_id: str = "",
+    before_tree_digest: str = "",
+    after_tree_digest: str = "",
 ) -> tuple[CheckReport, dict[str, object]]:
-    """Verify spike conclusion schema, ticket match, and directory hygiene; persist if reusable."""
+    """Verify spike isolation, identity, schema, ticket match, and hygiene; persist if reusable."""
     items: list[DiagnosticItem] = list(check_spike_hygiene(spike_dir, project_root).items)
+    if before_tree_digest and after_tree_digest and before_tree_digest != after_tree_digest:
+        items.append(
+            _spike_err(
+                "SPIKE_REPO_MUTATED",
+                str(conclusion_path),
+                "穿刺实验期间仓库正式文件零改动",
+                f"目录指纹变更：{before_tree_digest[:12]} -> {after_tree_digest[:12]}",
+            )
+        )
     if not conclusion_path.is_file():
         items.append(
             _spike_err("SPIKE_CONCLUSION_MISSING", str(conclusion_path), "存在结论文件", "缺失")
@@ -70,6 +84,25 @@ def verify_spike_conclusion(
     items.extend(
         validate_json_schema(data, load_builtin_schema("spike_conclusion.schema.json")).items
     )
+    _check_spike_identity_fields(
+        project_root, conclusion_path, spike_dir, data, expected_ticket_id, expected_spike_id, items
+    )
+    report = CheckReport(check_name="spike_conclusion", items=tuple(items))
+    if report.passed and bool(data.get("reusable", False)):
+        register_reusable_spikes(run_dir / "spikes.json", [data])
+        register_reusable_spikes(project_root / ".workflow_loop/spikes_registry.json", [data])
+    return report, data
+
+
+def _check_spike_identity_fields(
+    project_root: Path,
+    conclusion_path: Path,
+    spike_dir: Path,
+    data: dict[str, object],
+    expected_ticket_id: str,
+    expected_spike_id: str,
+    items: list[DiagnosticItem],
+) -> None:
     if str(data.get("ticket_id", "")) != expected_ticket_id:
         items.append(
             _spike_err(
@@ -79,11 +112,38 @@ def verify_spike_conclusion(
                 str(data.get("ticket_id", "")),
             )
         )
-    report = CheckReport(check_name="spike_conclusion", items=tuple(items))
-    if report.passed and bool(data.get("reusable", False)):
-        register_reusable_spikes(run_dir / "spikes.json", [data])
-        register_reusable_spikes(project_root / ".workflow_loop/spikes_registry.json", [data])
-    return report, data
+    target_spike_id = expected_spike_id or spike_dir.name
+    actual_spike_id = str(data.get("spike_id", "")).strip()
+    if actual_spike_id != target_spike_id:
+        items.append(
+            _spike_err(
+                "SPIKE_ID_MISMATCH",
+                conclusion_path.name,
+                f"spike_id == {target_spike_id}",
+                actual_spike_id or "<empty>",
+            )
+        )
+    expected_rel = spike_dir.resolve().relative_to(project_root.resolve()).as_posix()
+    actual_raw = str(data.get("asset_dir", "")).strip()
+    actual_norm = _safe_norm_rel(actual_raw)
+    if actual_norm != expected_rel:
+        items.append(
+            _spike_err(
+                "SPIKE_ASSET_DIR_MISMATCH",
+                conclusion_path.name,
+                f"asset_dir == {expected_rel}",
+                actual_raw or "<empty>",
+            )
+        )
+
+
+def _safe_norm_rel(raw: str) -> str:
+    if not raw:
+        return ""
+    try:
+        return normalize_rel_path(raw)
+    except WorkflowError:
+        return raw
 
 
 def register_reusable_spikes(ledger_path: Path, entries: list[dict[str, object]]) -> None:
@@ -131,7 +191,9 @@ def plan_spike_rerun(
         "argv": list(argv),
         "asset_sha256": digest,
         "requires_confirm": True,
-        "next_cli": f"workflow next --rerun-spike {spike_id} --confirm --json",
+        "next_cli": (
+            f"workflow next --rerun-spike {spike_id} --confirm --json -- {shlex.join(argv)}"
+        ),
     }
 
 
@@ -144,11 +206,11 @@ def execute_spike_rerun(
     *,
     timeout_s: float = 600.0,
 ) -> dict[str, object]:
-    """Execute a registered historical spike script via shell-free argv and record facts."""
+    """Execute a registered historical spike script from project root via shell-free argv."""
     root = project_root.resolve()
     plan = plan_spike_rerun(root, run_dir, spike_id, argv)
     asset_dir = resolve_in_root(root, str(plan["asset_dir"]))
-    res = process_port.run(argv, asset_dir, timeout_s=timeout_s)
+    res = process_port.run(argv, root, timeout_s=timeout_s)
     after_digest = _digest_directory(asset_dir)
     passed = res.exit_code == 0 and not res.timed_out
     record: dict[str, object] = {

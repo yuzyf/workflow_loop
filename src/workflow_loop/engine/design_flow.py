@@ -6,21 +6,24 @@ import json
 from dataclasses import replace
 from pathlib import Path
 
-from workflow_loop.core.atomic_io import read_json_object
 from workflow_loop.core.errors import CheckReport, DiagnosticItem, DiagnosticSeverity, WorkflowError
 from workflow_loop.core.models import (
     DispatchTicket,
     GateId,
     PermissionTier,
     RoleId,
+    RunStatus,
     SessionState,
+    StrategyId,
 )
 from workflow_loop.core.ports import VcsPort
-from workflow_loop.core.schema_validator import load_builtin_schema, validate_json_schema
 from workflow_loop.domains.ledger.acceptance import (
+    check_bug_reproduce_coverage,
+    collect_affected_rule_anchors,
     verify_acceptance_criteria,
     verify_spec_challenge,
 )
+from workflow_loop.domains.ledger.artifacts import verify_ticketed_json_artifact
 from workflow_loop.domains.spec_checker.drawio_checker import check_drawio_directory
 from workflow_loop.domains.spec_checker.link_checker import check_spec_links_and_coverage
 from workflow_loop.domains.spec_checker.product_boundary import check_product_boundary
@@ -170,10 +173,7 @@ def step_ac(
 
 
 def _step_reproduce_bug(
-    root: Path,
-    run_dir: Path,
-    state: SessionState,
-    vcs: VcsPort,
+    root: Path, run_dir: Path, state: SessionState, vcs: VcsPort
 ) -> DispatchTicket:
     out_rel = f".workflow_loop/runs/{state.run_id}/bug_reproduce.json"
     if state.active_ticket is None:
@@ -191,32 +191,58 @@ def _step_reproduce_bug(
         )
         _, ticket = issue_subagent_work_order(root, state, req, vcs)
         return ticket
-    err = _verify_readonly_artifact(
-        root, state, run_dir / "bug_reproduce.json", "bug_reproduce", vcs
-    )
+    rep_path = run_dir / "bug_reproduce.json"
+    err = _verify_readonly_artifact(root, state, rep_path, "bug_reproduce", vcs)
     if err is not None:
         return _persist_wait_fix(root, state, "bug_reproduce.log", err, "dispatch_reproduce_bug")
+    cov_rep, rule_change_ids = check_bug_reproduce_coverage(rep_path, state.bug_ids)
+    if not cov_rep.passed:
+        return _persist_wait_fix(
+            root, state, "bug_reproduce.log", cov_rep, "dispatch_reproduce_bug"
+        )
     cleaned = clear_wait_fix_error(root, state, "bug_reproduce.log")
+    if rule_change_ids:
+        return _halt_rule_change(root, cleaned, rule_change_ids)
     updated = replace(cleaned, sub_phase="dispatch_draft_ac", active_ticket=None)
     save_session(root, updated)
     return _step_draft_ac(root, run_dir, updated, vcs)
 
 
-def _step_draft_ac(
-    root: Path,
-    run_dir: Path,
-    state: SessionState,
-    vcs: VcsPort,
+def _halt_rule_change(
+    root: Path, state: SessionState, rule_change_ids: tuple[str, ...]
 ) -> DispatchTicket:
+    halted = replace(state, status=RunStatus.HANDOVER, active_ticket=None)
+    save_session(root, halted)
+    return DispatchTicket(
+        action="handover",
+        run_id=halted.run_id,
+        current_node=halted.current_node,
+        sub_phase=halted.sub_phase,
+        summary=(
+            f"复现确认 {', '.join(rule_change_ids)} 需要修改已定稿产品规则，"
+            "已阻断修缺陷流程，请改走 product_change（改产品）路线。"
+        ),
+        next_cli="workflow abort --dry-run --json",
+        handoff_path=f".workflow_loop/runs/{halted.run_id}/handoff.md",
+    )
+
+
+def _step_draft_ac(root: Path, run_dir: Path, state: SessionState, vcs: VcsPort) -> DispatchTicket:
     out_rel = f".workflow_loop/runs/{state.run_id}/acceptance.json"
+    base_id = state.start_baseline_id
+    baseline_dir = run_dir / "baseline" / base_id if base_id else None
+    required_anchors = collect_affected_rule_anchors(
+        root, baseline_dir, include_all_when_unchanged=state.strategy != StrategyId.BUGFIX
+    )
     if state.active_ticket is None:
+        affected_text = ", ".join(required_anchors) if required_anchors else "全部受影响功能规则"
         req = WorkOrderRequest(
             prompt_id="role.qa.draft_ac",
             role=RoleId.QA,
             permission=PermissionTier.READONLY,
             variables={
                 "spec_dir": "spec/",
-                "affected_rules": "全部受影响功能规则",
+                "affected_rules": affected_text,
                 "bug_ids": ", ".join(state.bug_ids) if state.bug_ids else "无",
                 "output_path": out_rel,
             },
@@ -233,6 +259,7 @@ def _step_draft_ac(
         active.ticket_id,
         active.before_tree_digest,
         after,
+        required_rule_anchors=required_anchors,
         required_bug_ids=state.bug_ids,
     )
     if not rep.passed:
@@ -254,6 +281,7 @@ def verify_gate_preconditions(
         GateId.DESIGN: ("wait_confirm_design", "spec_challenge.json"),
         GateId.AC: ("wait_confirm_ac", "acceptance.json"),
         GateId.TEST_PLAN: ("wait_confirm_test_plan", "test_plan.json"),
+        GateId.FINAL: ("wait_confirm_final", "report.md"),
         GateId.INIT_ENTRIES: ("wait_confirm_init_entries", "explore_report.json"),
         GateId.INIT_BASELINE: ("wait_confirm_init_baseline", ""),
     }
@@ -287,50 +315,28 @@ def _verify_readonly_artifact(
     after_digest = vcs.compute_tree_digest(root)
     if after_digest != ticket.before_tree_digest:
         items.append(
-            _design_err(
-                f"{schema_base.upper()}_REPO_MUTATED",
-                artifact_path.name,
-                "只读专家执行期间仓库零改动",
-                f"目录指纹变更：{ticket.before_tree_digest[:12]} -> {after_digest[:12]}",
+            DiagnosticItem(
+                code=f"{schema_base.upper()}_REPO_MUTATED",
+                severity=DiagnosticSeverity.ERROR,
+                location=artifact_path.name,
+                expected="只读专家执行期间仓库零改动",
+                actual=f"目录指纹变更：{ticket.before_tree_digest[:12]} -> {after_digest[:12]}",
+                evidence=f"{artifact_path.name}: 目录指纹变更",
+                impact="只读产物核验未通过，阻断推进",
+                next_action="按当前派活单重新产出后重试 workflow next --json",
             )
         )
-    if not artifact_path.is_file():
-        items.append(
-            _design_err(
-                f"{schema_base.upper()}_MISSING",
-                str(artifact_path),
-                f"存在 {artifact_path.name}",
-                "文件缺失",
-            )
-        )
-        return CheckReport(check_name=schema_base, items=tuple(items))
-    data = read_json_object(artifact_path)
-    items.extend(
-        validate_json_schema(data, load_builtin_schema(f"{schema_base}.schema.json")).items
-    )
-    if str(data.get("ticket_id", "")) != ticket.ticket_id:
-        items.append(
-            _design_err(
-                "TICKET_MISMATCH",
-                artifact_path.name,
-                ticket.ticket_id,
-                str(data.get("ticket_id", "")),
-            )
-        )
-    return None if not items else CheckReport(check_name=schema_base, items=tuple(items))
-
-
-def _design_err(code: str, location: str, expected: str, actual: str) -> DiagnosticItem:
-    return DiagnosticItem(
-        code=code,
-        severity=DiagnosticSeverity.ERROR,
-        location=location,
-        expected=expected,
-        actual=actual,
-        evidence=f"{location}: {actual}",
+    artifact_rep = verify_ticketed_json_artifact(
+        artifact_path,
+        f"{schema_base}.schema.json",
+        ticket.ticket_id,
+        check_name=schema_base,
+        missing_code=f"{schema_base.upper()}_MISSING",
         impact="只读产物核验未通过，阻断推进",
         next_action="按当前派活单重新产出后重试 workflow next --json",
     )
+    items.extend(artifact_rep.items)
+    return None if not items else CheckReport(check_name=schema_base, items=tuple(items))
 
 
 def _persist_wait_fix(

@@ -154,7 +154,12 @@ def test_t1_tc03_five_hosts_contracts_and_corrupt_guard(tmp_path: Path) -> None:
     assert "--pure" in oc.probe_command_argv()
     assert any("permission:" in f.content for f in oc.plan_managed_files(tmp_path))
     dsh_probe = get_host_adapter("deepseek_harness").probe(tmp_path, os_rt)
-    assert dsh_probe.hooks_mode == "unsupported_fallback_ledger"
+    assert (
+        dsh_probe.available
+        and dsh_probe.executable_path == "/bin/dsh"
+        and dsh_probe.hooks_mode == "unsupported_fallback_ledger"
+        and dsh_probe.notes
+    )
 
 
 def test_t1_tc04_drawio_mcp_guidance_and_degrade(tmp_path: Path) -> None:
@@ -174,7 +179,9 @@ def test_t1_tc04_drawio_mcp_guidance_and_degrade(tmp_path: Path) -> None:
     """
     with_npx = _FakeOs(tmp_path / "home", {"npx": "/bin/npx"})
     without_npx = _FakeOs(tmp_path / "home", {})
-    ag_patch = get_host_adapter("antigravity").plan_drawio_mcp_patch(tmp_path, with_npx)
+    ag_adapter = get_host_adapter("antigravity")
+    assert ag_adapter.probe_drawio_mcp(tmp_path, with_npx).requires_global_manual_step
+    ag_patch = ag_adapter.plan_drawio_mcp_patch(tmp_path, with_npx)
     assert ag_patch is not None and not ag_patch.writable and not (tmp_path / ".mcp.json").exists()
     oc_patch = get_host_adapter("opencode").plan_drawio_mcp_patch(tmp_path, with_npx)
     assert oc_patch is not None and "drawio" in json.loads(oc_patch.snippet)["mcp"]
@@ -296,4 +303,5 @@ def test_t1_tc06_uninstall_scripts_and_release_guard(tmp_path: Path) -> None:
         not exec_rep.succeeded
         and exec_rep.completed_steps == ("step1",)
         and exec_rep.pending_steps == ("step3",)
+        and "push rejected" in exec_rep.error_detail
     )

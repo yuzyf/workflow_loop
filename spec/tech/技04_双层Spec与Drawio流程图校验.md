@@ -42,7 +42,7 @@ spec/
 
 ### 3.3 双层必含章节与 AST 符号核验（`section_checker.py`、`symbol_checker.py`）
 
-- `src/workflow_loop/domains/spec_checker/section_checker.py::check_spec_required_sections` 核对产品与技术文档是否覆盖背景/目的、场景、边界/异常等核心章节（配合内置规范 `prompts/standards/spec_templates.md`）。
+- `src/workflow_loop/domains/spec_checker/section_checker.py::check_spec_required_sections` 核对产品与技术文档是否覆盖背景/目的、场景、边界/异常等核心章节（配合内置规范 `prompts/standards/spec_templates.md`，验证位置：`tests/unit/test_os_dispatcher_and_guards.py::test_spec_templates_and_required_sections_checker`）。
 - `src/workflow_loop/domains/spec_checker/symbol_checker.py`（`build_python_symbol_index`、`suggest_similar_symbols`、`check_tech_symbol_references`）纯标准库 AST 解析真实 `.py` 符号，拦截不存在的 `文件::符号` 并结合 `difflib` 给出相近拼写建议。
 
 ### 3.4 `.drawio` 流程图 XML 完整性与规则一致性校验（`drawio_checker.py`）
@@ -82,3 +82,4 @@ spec/
 |---|---|---|---|
 | 2026-12-25 | 2026-12-25-0254-from_scratch | 新增 | 定义双层 Spec 边界、链接与锚点校验、`.drawio` XML 5 项硬校验、两段保真检查及无 MCP 模板降级机制 |
 | 2026-12-26 | 2026-12-25-0254-from_scratch | 同步 | 回填 `section_checker.py`、`symbol_checker.py`（AST 符号核验与拼写建议）、`link_checker.py` 锚点修复及验证入口，清除过时计划词字面量 |
+| 2026-12-28 | 2026-12-26-083321-e92b-bugfix | 同步 | 回填迁移保留的核心章节与内置模板单测入口 `tests/unit/test_os_dispatcher_and_guards.py::test_spec_templates_and_required_sections_checker` |
