@@ -18,6 +18,9 @@ class ManagedFileSpec:
     content: str
     host_id: str
     description: str
+    mode: str = "owned"
+    merge_kind: str = ""
+    managed_keys: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,6 +55,8 @@ class McpPatchPlan:
     snippet: str
     writable: bool
     manual_fallback: str
+    merge_kind: str = ""
+    managed_keys: tuple[str, ...] = ()
 
 
 class HostAdapter(Protocol):

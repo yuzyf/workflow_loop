@@ -122,4 +122,6 @@ class OpenCodeAdapter:
             snippet=snippet,
             writable=writable,
             manual_fallback=err or "可手动合并顶层 mcp.drawio 到 opencode.json，或使用模板降级",
+            merge_kind="opencode_mcp_drawio",
+            managed_keys=("mcp.drawio",),
         )

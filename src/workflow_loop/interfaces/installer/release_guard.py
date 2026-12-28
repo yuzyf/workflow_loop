@@ -7,6 +7,8 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from packaging.version import InvalidVersion, Version
+
 from workflow_loop.core.errors import WorkflowError
 
 _STABLE_VERSION_RE = re.compile(r"^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$")
@@ -34,13 +36,27 @@ def validate_release_version(
     current_version: str,
     existing_tags: Sequence[str],
 ) -> str:
-    """Validate semver format, non-duplication, and refusal to overwrite existing tags."""
+    """Validate semver format, strict upward progression, and unique release tags."""
     cleaned = version.strip()
     if _STABLE_VERSION_RE.fullmatch(cleaned) is None:
         raise WorkflowError("RELEASE_VERSION_INVALID", f"版本号必须为 X.Y.Z 格式：{version}")
-    if cleaned == current_version:
+    try:
+        target_ver = Version(cleaned)
+        current_ver = Version(current_version.strip())
+    except InvalidVersion as exc:
+        raise WorkflowError(
+            "RELEASE_VERSION_INVALID",
+            f"无法解析版本号：target={cleaned}, current={current_version}",
+        ) from exc
+    if target_ver == current_ver:
         raise WorkflowError(
             "RELEASE_VERSION_SAME", f"新版本号不能与当前版本 {current_version} 相同"
+        )
+    if target_ver < current_ver:
+        raise WorkflowError(
+            "RELEASE_VERSION_DOWNGRADE",
+            f"新版本号 {cleaned} 不能低于当前版本 {current_version}，严禁降级发布",
+            "请递增一个严格高于当前版本的稳定版本号",
         )
     tag = f"v{cleaned}"
     if tag in set(existing_tags):

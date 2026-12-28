@@ -7,6 +7,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
 
+from workflow_loop.adapters.hosts.managed_merge import (
+    cleanup_managed_record,
+    infer_managed_mode_and_kind,
+)
 from workflow_loop.core.atomic_io import read_json_object
 from workflow_loop.core.path_guard import resolve_in_root
 
@@ -19,28 +23,36 @@ class UninstallReport:
     removed_paths: tuple[str, ...]
     preserved_note: str
     already_clean: bool
+    cleaned_paths: tuple[str, ...] = ()
 
     def to_dict(self) -> dict[str, object]:
         """Serialize uninstall report to JSON-ready mapping."""
         return {
             "scope": self.scope,
             "removed_paths": list(self.removed_paths),
+            "cleaned_paths": list(self.cleaned_paths),
             "preserved_note": self.preserved_note,
             "already_clean": self.already_clean,
         }
 
 
 def preview_uninstall_project(project_root: Path) -> dict[str, object]:
-    """Read-only preview listing exact managed files to delete and user assets preserved."""
+    """Read-only preview listing exact managed files to delete or strip and user assets kept."""
     root = project_root.resolve()
     wf_dir = root / ".workflow_loop"
     managed_path = wf_dir / "managed_files.json"
     will_remove: list[str] = []
+    will_clean_merged: list[str] = []
     if managed_path.is_file():
         data = read_json_object(managed_path)
         for rec in cast(list[dict[str, object]], data.get("files", [])):
             rel = str(rec.get("rel_path", ""))
-            if rel and resolve_in_root(root, rel).is_file():
+            if not rel or not resolve_in_root(root, rel).is_file():
+                continue
+            mode, _ = infer_managed_mode_and_kind(rec)
+            if mode == "merged":
+                will_clean_merged.append(rel)
+            else:
                 will_remove.append(rel)
     if wf_dir.exists():
         will_remove.append(".workflow_loop")
@@ -48,7 +60,8 @@ def preview_uninstall_project(project_root: Path) -> dict[str, object]:
         "scope": "project",
         "requires_confirm": True,
         "will_remove": sorted(set(will_remove)),
-        "preserved_note": "完整保留全部业务代码、测试代码与 spec/ 设计文档",
+        "will_clean_merged": sorted(set(will_clean_merged)),
+        "preserved_note": "完整保留全部业务代码、测试代码、spec/ 设计文档与用户原有宿主配置项",
         "next_cli": "workflow maintain uninstall --confirm --json",
     }
 
@@ -69,31 +82,35 @@ def preview_uninstall_global(managed_bin_path: Path, managed_tool_dir: Path) -> 
     }
 
 
+def _clean_manifest_entries(root: Path, managed_path: Path) -> tuple[list[str], list[str]]:
+    if not managed_path.is_file():
+        return [], []
+    removed: list[str] = []
+    cleaned: list[str] = []
+    data = read_json_object(managed_path)
+    for rec in cast(list[dict[str, object]], data.get("files", [])):
+        outcome = cleanup_managed_record(root, rec)
+        if outcome.action == "deleted":
+            removed.append(outcome.rel_path)
+        elif outcome.action == "cleaned":
+            cleaned.append(outcome.rel_path)
+    return removed, cleaned
+
+
 def uninstall_project(project_root: Path) -> UninstallReport:
-    """Remove only managed files and `.workflow_loop/` regardless of active run state."""
+    """Remove owned files, strip merged keys, and remove `.workflow_loop/` safely."""
     root = project_root.resolve()
     wf_dir = root / ".workflow_loop"
-    managed_path = wf_dir / "managed_files.json"
-    removed: list[str] = []
-    if managed_path.is_file():
-        data = read_json_object(managed_path)
-        for rec in cast(list[dict[str, object]], data.get("files", [])):
-            rel = str(rec.get("rel_path", ""))
-            if not rel:
-                continue
-            target = resolve_in_root(root, rel)
-            if target.is_file():
-                target.unlink()
-                removed.append(rel)
-                _prune_empty_parents(target.parent, root)
+    removed, cleaned = _clean_manifest_entries(root, wf_dir / "managed_files.json")
     if wf_dir.exists():
         shutil.rmtree(wf_dir)
         removed.append(".workflow_loop")
     return UninstallReport(
         scope="project",
         removed_paths=tuple(sorted(set(removed))),
-        preserved_note="完整保留全部业务代码、测试代码与 spec/ 设计文档",
-        already_clean=len(removed) == 0,
+        cleaned_paths=tuple(sorted(set(cleaned))),
+        preserved_note="完整保留全部业务代码、测试代码、spec/ 设计文档与用户原有宿主配置项",
+        already_clean=len(removed) == 0 and len(cleaned) == 0,
     )
 
 
@@ -112,12 +129,3 @@ def uninstall_global(managed_bin_path: Path, managed_tool_dir: Path) -> Uninstal
         preserved_note="未扫描任何其他项目，也未删除用户原有的 PATH 与宿主配置",
         already_clean=len(removed) == 0,
     )
-
-
-def _prune_empty_parents(directory: Path, stop_at: Path) -> None:
-    current = directory
-    while current != stop_at and current.exists():
-        if any(current.iterdir()):
-            return
-        current.rmdir()
-        current = current.parent

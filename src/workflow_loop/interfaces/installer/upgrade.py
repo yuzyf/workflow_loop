@@ -5,12 +5,12 @@ from __future__ import annotations
 import shutil
 from dataclasses import dataclass
 from pathlib import Path
-from typing import cast
 
 from packaging.version import InvalidVersion, Version
 
 from workflow_loop import __version__
-from workflow_loop.core.atomic_io import atomic_write_json, atomic_write_text, read_json_object
+from workflow_loop.adapters.hosts.registry import HOST_ADAPTERS
+from workflow_loop.core.atomic_io import atomic_write_text, read_json_object
 from workflow_loop.core.errors import WorkflowError
 from workflow_loop.core.ports import OsRuntimePort
 from workflow_loop.interfaces.installer.install import apply_install, plan_install
@@ -111,6 +111,19 @@ def _is_downgrade(current_version: str, target_version: str) -> bool:
         return False
 
 
+def _resolve_upgrade_hosts(
+    old_project: dict[str, object],
+    requested_hosts: tuple[str, ...] | None,
+) -> tuple[str, ...] | None:
+    if requested_hosts:
+        return requested_hosts
+    raw_hosts = old_project.get("enabled_hosts")
+    if not isinstance(raw_hosts, list):
+        return None
+    valid = tuple(str(h) for h in raw_hosts if isinstance(h, str) and h in HOST_ADAPTERS)
+    return valid or None
+
+
 def apply_upgrade(
     project_root: Path,
     os_rt: OsRuntimePort,
@@ -124,21 +137,9 @@ def apply_upgrade(
         raise WorkflowError("UPGRADE_BLOCKED", check.reason, check.blocking_run_location)
     root = project_root.resolve()
     old_project = read_json_object(root / ".workflow_loop/project.json")
-    preserved_test_entry = old_project.get("test_entry", {})
-    preserved_design_init = bool(
-        old_project.get("design_initialized", old_project.get("project_design_initialized", False))
-    )
-    plan = plan_install(root, os_rt, host_ids=host_ids)
+    effective_hosts = _resolve_upgrade_hosts(old_project, host_ids)
+    plan = plan_install(root, os_rt, host_ids=effective_hosts)
     apply_install(root, plan)
-    new_project_path = root / ".workflow_loop/project.json"
-    updated = read_json_object(new_project_path)
-    updated["design_initialized"] = preserved_design_init
-    if isinstance(preserved_test_entry, dict):
-        updated["test_entry"] = cast(dict[str, object], preserved_test_entry)
-    for key in ("quality_gates", "test_paths", "test_globs", "extra_code_extensions"):
-        if key in old_project and isinstance(old_project[key], list):
-            updated[key] = old_project[key]
-    atomic_write_json(new_project_path, updated)
     if old_project.get("schema_version") != 2:
         _cleanup_legacy_static_dirs(root)
     return check
@@ -194,17 +195,33 @@ def apply_migrate_spec(project_root: Path) -> MigrateSpecPlan:
     root = project_root.resolve()
     legacy_text = (root / plan.source_doc).read_text(encoding="utf-8")
     summary_lines = [line for line in legacy_text.splitlines() if line.startswith("#")][:20]
+    index_body = (
+        "\n".join(f"- {item.lstrip('# ').strip()}" for item in summary_lines)
+        or "- 原单体架构文档尚未划分二级标题"
+    )
     overview = (
         "# 技术总架构（从旧版架构文档迁出）\n\n"
-        "- 来源文档：`spec/代码架构设计.md`（原文档保持只读留存，确认新文档无误前不删除）\n\n"
-        "## 迁出章节索引\n\n"
-        + "\n".join(f"- {item.lstrip('# ').strip()}" for item in summary_lines)
-        + "\n"
+        "## 1. 文档定位与依据\n\n"
+        "- 本文档作为双层 Spec 体系的技术层总览，依据旧版单体架构文档"
+        " `spec/代码架构设计.md` 迁出生成。\n"
+        "- 原文档保持只读留存，待按模块逐步拆分并经人工确认后再决定是否归档。\n\n"
+        "## 2. 分层架构与迁出章节索引\n\n"
+        f"{index_body}\n\n"
+        "## 3. 产品功能与技术模块映射\n\n"
+        "| 产品功能范围 | 技术专题文档 | 迁移状态 |\n"
+        "|---|---|---|\n"
+        "| 历史单体架构存量能力 | `spec/tech/技01_历史架构迁出说明.md` | 已建索引，待渐进拆分 |\n"
     )
     atomic_write_text(root / "spec/tech/总架构.md", overview)
     atomic_write_text(
         root / "spec/tech/技01_历史架构迁出说明.md",
         "# 技01 历史架构迁出说明\n\n"
-        "已保留原 `spec/代码架构设计.md` 原文只读留档，可按模块逐步拆分。\n",
+        "## 1. 支撑功能与迁移目的\n\n"
+        "- 支撑老项目从单体 `spec/代码架构设计.md` 平滑过渡到双层模块化 `spec/tech/` 目录，"
+        "确保历史设计内容不丢失。\n\n"
+        "## 2. 历史架构迁出结构与后续拆分流程\n\n"
+        "- 原 `spec/代码架构设计.md` 保持只读留存，一字未改。\n"
+        "- 后续涉及具体模块变更时，按模块新建 `spec/tech/技XX_<主题>.md` "
+        "并在 `spec/tech/总架构.md` 更新映射。\n",
     )
     return plan

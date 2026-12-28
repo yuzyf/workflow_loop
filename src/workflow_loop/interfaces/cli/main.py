@@ -26,7 +26,7 @@ from workflow_loop.engine.session import inspect_status
 from workflow_loop.engine.spike_flow import dispatch_spike_task, rerun_historical_spike
 from workflow_loop.engine.state_machine import advance_next, confirm_gate, start_run
 from workflow_loop.interfaces.cli.formatters import format_json_response, format_plain_payload
-from workflow_loop.interfaces.cli.hook_cmd import handle_pre_tool_hook, handle_stop_hook
+from workflow_loop.interfaces.cli.hook_cmd import dispatch_hook_cli
 from workflow_loop.interfaces.installer.doctor import dispatch_maintain_action
 
 
@@ -34,7 +34,7 @@ def build_parser() -> argparse.ArgumentParser:
     """Construct argparse parser exposing the 7 unified CLI groups plus internal `_hook`."""
     parser = argparse.ArgumentParser(prog="workflow", description="Workflow Loop v2.0 CLI")
     parser.add_argument("--version", action="version", version=f"workflow-loop {__version__}")
-    parser.add_argument("--project-root", default=".", help="项目根目录路径")
+    parser.add_argument("--project-root", default=None, help="项目根目录路径")
     sub = parser.add_subparsers(dest="command", required=True)
     _register_core_subcommands(sub)
     _register_lifecycle_subcommands(sub)
@@ -161,10 +161,11 @@ def _register_maintain_and_hook(sub: argparse._SubParsersAction[argparse.Argumen
 
 def dispatch_command(args: argparse.Namespace) -> tuple[int, str]:
     """Dispatch parsed CLI arguments and return `(exit_code, formatted_stdout)`."""
-    root = Path(str(args.project_root)).resolve()
+    root_explicit = args.project_root is not None
+    root = Path(str(args.project_root or ".")).resolve()
     cmd = str(args.command)
     if cmd == "_hook":
-        return _run_hook(root, args)
+        return _run_hook(root, args, root_explicit=root_explicit)
     if cmd == "maintain":
         return _run_maintain(root, args)
     if cmd in {"status", "route", "start", "next", "confirm"}:
@@ -309,12 +310,30 @@ def _extract_remainder_argv(args: argparse.Namespace) -> tuple[str, ...]:
     return tuple(tokens)
 
 
-def _run_hook(root: Path, args: argparse.Namespace) -> tuple[int, str]:
-    host = str(args.host)
-    if str(args.event) == "pre-tool":
-        decision = handle_pre_tool_hook(root, host, str(args.path))
-    else:
-        decision = handle_stop_hook(root, host, continuation_active=bool(args.continuation_active))
+def _read_hook_stdin() -> str:
+    if sys.stdin is None or sys.stdin.isatty():
+        return ""
+    try:
+        return sys.stdin.read()
+    except OSError:
+        return ""
+
+
+def _run_hook(
+    root: Path,
+    args: argparse.Namespace,
+    *,
+    root_explicit: bool = False,
+) -> tuple[int, str]:
+    decision = dispatch_hook_cli(
+        root,
+        str(args.event),
+        str(args.host),
+        root_explicit=root_explicit,
+        cli_path=str(args.path),
+        cli_continuation=bool(args.continuation_active),
+        raw_stdin=_read_hook_stdin(),
+    )
     return decision.exit_code, decision.stdout_json
 
 

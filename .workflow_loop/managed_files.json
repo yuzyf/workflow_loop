@@ -2,18 +2,32 @@
   "files": [
     {
       "host_id": "core",
+      "managed_keys": [],
+      "merge_kind": "",
+      "mode": "owned",
       "rel_path": "AGENTS.md",
       "sha256": "c20cd7c0a0f6aa3455b63c520992aabc184808ffb07a644e459d204236751e09"
     },
     {
       "host_id": "antigravity",
+      "managed_keys": [
+        "workflow-loop"
+      ],
+      "merge_kind": "antigravity_hooks",
+      "mode": "merged",
       "rel_path": ".agents/hooks.json",
-      "sha256": "00e399d1d7739a2d4bdd09ceab82324e58ac26ede956910b4a6a5fb1e5e6b690"
+      "sha256": "c925ee8b7a873e5a9b73b0621ad77c02374cd97f9f625629b9ed210eade6f5d3"
     },
     {
       "host_id": "codex",
+      "managed_keys": [
+        "PreToolUse",
+        "Stop"
+      ],
+      "merge_kind": "codex_hooks",
+      "mode": "merged",
       "rel_path": ".codex/hooks.json",
-      "sha256": "f810539e10cfc1990bfa517ec7b1802d2fb78b27bd153c082d1892010897d141"
+      "sha256": "38b404d7a3b11e31efd4e3a419cb39ea7690712361fa6014413ce807f50037a0"
     }
   ],
   "schema_version": 2

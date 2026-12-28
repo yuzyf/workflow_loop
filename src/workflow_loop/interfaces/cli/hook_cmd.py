@@ -5,10 +5,11 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass, replace
 from pathlib import Path
+from typing import cast
 
 from workflow_loop.core.errors import WorkflowError
 from workflow_loop.core.models import RunStatus, SessionState, StrategyId
-from workflow_loop.core.path_guard import normalize_rel_path
+from workflow_loop.core.path_guard import is_path_within, normalize_rel_path
 from workflow_loop.core.project_rules import is_test_path
 from workflow_loop.engine.session import inspect_status, load_active_session, save_session
 
@@ -25,6 +26,42 @@ _STOP_ALLOW_NODES = frozenset(
         "done",
     }
 )
+_HARD_LOCK_ENFORCED_NODES = frozenset(
+    {"impl", "test_plan", "test_run", "regression", "final_accept"}
+)
+_HOST_HOOK_SUBDIRS = frozenset({".agents", ".claude", ".codex"})
+_READONLY_TOOL_NAMES = frozenset(
+    {
+        "read_file",
+        "view_file",
+        "view_file_outline",
+        "view_code_item",
+        "read",
+        "grep",
+        "grep_search",
+        "glob",
+        "list_dir",
+        "find_by_name",
+    }
+)
+_PATH_ARG_KEYS: tuple[str, ...] = (
+    "file_path",
+    "filePath",
+    "Path",
+    "path",
+    "TargetFile",
+    "target_file",
+    "target_path",
+    "AbsolutePath",
+    "absolute_path",
+    "destination",
+)
+_CONTINUATION_KEYS: tuple[str, ...] = (
+    "continuationActive",
+    "stop_hook_active",
+    "continuation_active",
+    "stopHookActive",
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -35,6 +72,155 @@ class HookDecision:
     stdout_json: str
     allowed: bool
     reason: str
+
+
+@dataclass(frozen=True, slots=True)
+class HookStdinPayload:
+    """Parsed three-host stdin event payload for PreToolUse and Stop hooks."""
+
+    target_path: str = ""
+    continuation_active: bool = False
+    cwd: str = ""
+    workspace_paths: tuple[str, ...] = ()
+
+
+def parse_hook_stdin(raw_stdin: str) -> HookStdinPayload:
+    """Parse Antigravity, Claude Code, and Codex hook stdin JSON without raising on bad input."""
+    text = raw_stdin.strip()
+    if not text:
+        return HookStdinPayload()
+    try:
+        parsed = json.loads(text)
+    except json.JSONDecodeError:
+        return HookStdinPayload()
+    if not isinstance(parsed, dict):
+        return HookStdinPayload()
+    payload = {str(k): v for k, v in parsed.items()}
+    cwd = payload["cwd"].strip() if isinstance(payload.get("cwd"), str) else ""
+    workspace_paths = _extract_workspace_paths(payload)
+    continuation = any(payload.get(key) is True for key in _CONTINUATION_KEYS)
+    target_path = _extract_write_path(payload)
+    return HookStdinPayload(
+        target_path=target_path,
+        continuation_active=continuation,
+        cwd=cwd,
+        workspace_paths=workspace_paths,
+    )
+
+
+def _extract_workspace_paths(payload: dict[str, object]) -> tuple[str, ...]:
+    raw = payload.get("workspacePaths") or payload.get("workspace_paths")
+    if not isinstance(raw, list):
+        return ()
+    return tuple(item.strip() for item in raw if isinstance(item, str) and item.strip())
+
+
+def _extract_tool_name(payload: dict[str, object]) -> str:
+    for key in ("tool_name", "toolName"):
+        if isinstance(payload.get(key), str):
+            return str(payload[key]).strip().lower()
+    tool_call = payload.get("toolCall")
+    if isinstance(tool_call, dict) and isinstance(tool_call.get("name"), str):
+        return str(tool_call["name"]).strip().lower()
+    return ""
+
+
+def _extract_write_path(payload: dict[str, object]) -> str:
+    if _extract_tool_name(payload) in _READONLY_TOOL_NAMES:
+        return ""
+    containers: list[dict[str, object]] = []
+    for key in ("tool_input", "toolInput"):
+        val = payload.get(key)
+        if isinstance(val, dict):
+            containers.append(cast(dict[str, object], val))
+    tool_call = payload.get("toolCall")
+    if isinstance(tool_call, dict) and isinstance(tool_call.get("args"), dict):
+        containers.append(cast(dict[str, object], tool_call["args"]))
+    containers.append(payload)
+    for container in containers:
+        found = _pick_path_value(container)
+        if found:
+            return found
+    return ""
+
+
+def _pick_path_value(container: dict[str, object]) -> str:
+    for key in _PATH_ARG_KEYS:
+        val = container.get(key)
+        if isinstance(val, str) and val.strip():
+            return val.strip()
+    return ""
+
+
+def _has_workflow_dir(candidate: Path) -> bool:
+    wf = candidate / ".workflow_loop"
+    return (wf / "active_run.json").is_file() or (wf / "project.json").is_file()
+
+
+def resolve_hook_project_root(
+    explicit_root: Path,
+    *,
+    root_explicit: bool,
+    stdin_payload: HookStdinPayload,
+) -> Path:
+    """Resolve real project root when hooks execute inside host subdirectories like `.agents/`."""
+    resolved = explicit_root.resolve()
+    if _has_workflow_dir(resolved):
+        return resolved
+    for raw_dir in (stdin_payload.cwd, *stdin_payload.workspace_paths):
+        if not raw_dir:
+            continue
+        cand = Path(raw_dir)
+        if cand.is_dir() and _has_workflow_dir(cand.resolve()):
+            return cand.resolve()
+    if (
+        not root_explicit
+        and resolved.name in _HOST_HOOK_SUBDIRS
+        and _has_workflow_dir(resolved.parent)
+    ):
+        return resolved.parent
+    return resolved
+
+
+def dispatch_hook_cli(
+    explicit_root: Path,
+    event: str,
+    host: str,
+    *,
+    root_explicit: bool,
+    cli_path: str,
+    cli_continuation: bool,
+    raw_stdin: str,
+) -> HookDecision:
+    """Resolve stdin payload and project root, then dispatch PreToolUse or Stop hook."""
+    stdin_payload = parse_hook_stdin(raw_stdin)
+    project_root = resolve_hook_project_root(
+        explicit_root,
+        root_explicit=root_explicit,
+        stdin_payload=stdin_payload,
+    )
+    if event == "pre-tool":
+        target = _resolve_effective_target(cli_path, stdin_payload, project_root)
+        return handle_pre_tool_hook(project_root, host, target)
+    effective_cont = cli_continuation or stdin_payload.continuation_active
+    return handle_stop_hook(project_root, host, continuation_active=effective_cont)
+
+
+def _resolve_effective_target(
+    cli_path: str,
+    stdin_payload: HookStdinPayload,
+    project_root: Path,
+) -> str:
+    raw = cli_path.strip() or stdin_payload.target_path
+    if not raw or Path(raw).is_absolute() or not stdin_payload.cwd:
+        return raw
+    cwd_path = Path(stdin_payload.cwd)
+    if not cwd_path.is_dir():
+        return raw
+    joined = (cwd_path / raw).resolve()
+    if is_path_within(project_root, joined):
+        return str(joined)
+    return raw
 
 
 def handle_pre_tool_hook(
@@ -104,14 +290,21 @@ def _safe_norm(raw_path: str, project_root: Path) -> str:
     return normalize_rel_path(raw_path)
 
 
+def _matches_locked_pattern(rel_path: str, pattern: str) -> bool:
+    if pattern.endswith("*"):
+        return rel_path.startswith(pattern[:-1])
+    return rel_path == pattern
+
+
 def _check_write_violation(state: SessionState, rel_path: str, project_root: Path) -> str:
-    for pattern in state.hard_locked_paths:
-        if pattern.endswith("*") and rel_path.startswith(pattern[:-1]):
-            return f"禁止在 {state.current_node} 阶段修改硬锁文件：{rel_path}"
-        if rel_path == pattern:
-            return f"禁止在 {state.current_node} 阶段修改硬锁文件：{rel_path}"
-    if rel_path.endswith("/session.json"):
+    if rel_path == "session.json" or rel_path.endswith("/session.json"):
         return f"禁止直接手改状态账本：{rel_path}"
+    spec_locked = state.current_node in _HARD_LOCK_ENFORCED_NODES
+    for pattern in state.hard_locked_paths:
+        if pattern.startswith("spec/") and not spec_locked:
+            continue
+        if _matches_locked_pattern(rel_path, pattern):
+            return f"禁止在 {state.current_node} 阶段修改硬锁文件：{rel_path}"
     is_qa_write = state.current_node == "test_run" and state.sub_phase == "dispatch_write_tests"
     if (
         is_qa_write

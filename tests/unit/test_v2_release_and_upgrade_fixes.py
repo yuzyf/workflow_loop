@@ -191,17 +191,33 @@ def test_ac05_release_script_syncs_all_carriers_without_self_conflict_and_guards
     proj_state = json.loads((work_dir / ".workflow_loop/project.json").read_text(encoding="utf-8"))
     assert proj_state["installed_version"] == "2.0.1"
 
+    expected_staged = (
+        "pyproject.toml",
+        "src/workflow_loop/__init__.py",
+        "README.md",
+        "install.sh",
+        "install.ps1",
+        "update.sh",
+        "update.ps1",
+        "uninstall.sh",
+        "uninstall.ps1",
+        ".github/workflows/release.yml",
+        ".workflow_loop/project.json",
+        "uv.lock",
+    )
     expected_cmds = [
         ("uv", "lock"),
-        ("git", "add", "-A"),
+        ("git", "add", "--", *expected_staged),
         ("git", "commit", "-m", "release: prepare workflow-loop 2.0.1"),
-        ("git", "push", "origin", "HEAD:main"),
+        ("git", "push", "origin", "main"),
         ("git", "tag", "-a", "v2.0.1", "-m", "Workflow Loop 2.0.1"),
         ("git", "push", "origin", "v2.0.1"),
     ]
     actual_cmds = [cmd for _, cmd in recorded]
     assert actual_cmds == expected_cmds
-    assert all(not ({"--force", "-f", "--force-with-lease"} & set(cmd)) for cmd in actual_cmds)
+    assert all(
+        not ({"--force", "-f", "--force-with-lease", "-A"} & set(cmd)) for cmd in actual_cmds
+    )
 
     verify_release_version_and_tag_rejections(tmp_path, capsys)
     verify_release_midway_failure(tmp_path, capsys)

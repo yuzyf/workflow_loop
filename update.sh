@@ -19,6 +19,17 @@ Workflow Loop v${SCRIPT_VERSION} 升级脚本（macOS / Linux）
 EOF
 }
 
+require_opt_arg() {
+  local opt="$1"
+  local argc="$2"
+  local val="${3:-}"
+  if [[ "${argc}" -lt 2 || -z "${val}" ]]; then
+    echo "错误：选项 ${opt} 缺少参数值。" >&2
+    usage >&2
+    exit 2
+  fi
+}
+
 resolve_workflow_bin() {
   if command -v workflow >/dev/null 2>&1; then
     command -v workflow
@@ -53,14 +64,17 @@ confirm_action() {
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --project)
+      require_opt_arg "$1" "$#" "${2:-}"
       PROJECT_ROOT="$2"
       shift 2
       ;;
     --host)
+      require_opt_arg "$1" "$#" "${2:-}"
       HOSTS+=("$2")
       shift 2
       ;;
     --package-spec)
+      require_opt_arg "$1" "$#" "${2:-}"
       PACKAGE_SPEC="$2"
       shift 2
       ;;
@@ -84,7 +98,21 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
+if [[ ! -d "${PROJECT_ROOT}" ]]; then
+  echo "错误：项目目录不存在：${PROJECT_ROOT}" >&2
+  exit 1
+fi
 PROJECT_ROOT="$(cd "${PROJECT_ROOT}" && pwd)"
+
+if ! command -v python3 >/dev/null 2>&1; then
+  echo "错误：未检测到 python3，请先安装 Python 3.11 或以上版本。" >&2
+  exit 1
+fi
+python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)' || {
+  echo "错误：需要 Python 3.11 或以上版本。" >&2
+  exit 1
+}
+
 if ! command -v uv >/dev/null 2>&1; then
   echo "错误：未检测到 uv，无法更新全局工具包。" >&2
   exit 1
@@ -108,6 +136,22 @@ else
   python3 - "${PROJECT_ROOT}" "${SCRIPT_VERSION}" <<'PY' || {
 import json, sys
 from pathlib import Path
+
+def _parse_ver(raw: str) -> tuple[int, ...] | None:
+    core = raw.strip().lstrip("vV").split("-")[0].split("+")[0]
+    parts = core.split(".")
+    if not parts or not all(p.isdigit() for p in parts):
+        return None
+    return tuple(int(p) for p in parts)
+
+def _is_downgrade(cur_v: str, tgt_v: str) -> bool:
+    try:
+        from packaging.version import Version
+        return Version(tgt_v) < Version(cur_v)
+    except Exception:
+        c, t = _parse_ver(cur_v), _parse_ver(tgt_v)
+        return c is not None and t is not None and t < c
+
 root, target = Path(sys.argv[1]), sys.argv[2]
 proj_path = root / ".workflow_loop/project.json"
 if not proj_path.is_file():
@@ -124,6 +168,9 @@ if proj.get("schema_version") != 2 and state_path.is_file():
         stage = st.get("current_stage") or st.get("stage") or "unknown"
         print(f"检测到未结束的旧版轮次（workflow_id={wf_id}, stage={stage}, status={run_st}），请先在旧版收工或作废后再升级。", file=sys.stderr)
         sys.exit(1)
+if _is_downgrade(cur, target):
+    print(f"禁止从高版本 {cur} 降级到低版本 {target}。", file=sys.stderr)
+    sys.exit(1)
 print(json.dumps({"allowed": True, "current_version": cur, "target_version": target, "mode": "legacy_preflight"}, ensure_ascii=False))
 PY
     echo "升级前置检查未通过，已阻断且未改动任何文件。" >&2

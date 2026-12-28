@@ -6,6 +6,10 @@ import json
 import tomllib
 from pathlib import Path
 
+from workflow_loop.adapters.hosts.managed_merge import (
+    build_hook_group_entry,
+    merge_hook_event_entries,
+)
 from workflow_loop.adapters.hosts.protocol import (
     DrawioMcpStatus,
     HostProbeResult,
@@ -56,6 +60,9 @@ class CodexAdapter:
                 content=_render_codex_hooks(existing),
                 host_id=self.host_id,
                 description="Codex 原生事件顶层 PreToolUse 与 Stop 钩子配置",
+                mode="merged",
+                merge_kind="codex_hooks",
+                managed_keys=("PreToolUse", "Stop"),
             ),
         )
 
@@ -119,11 +126,21 @@ class CodexAdapter:
             manual_fallback=(
                 "可将 [mcp_servers.drawio] 手动追加至 .codex/config.toml，或启用模板降级"
             ),
+            merge_kind="codex_toml_drawio",
+            managed_keys=("mcp_servers.drawio",),
         )
 
 
 def _render_codex_hooks(existing: dict[str, object]) -> str:
     merged = dict(existing)
-    merged["PreToolUse"] = [{"command": ["workflow", "_hook", "pre-tool", "--host", "codex"]}]
-    merged["Stop"] = [{"command": ["workflow", "_hook", "stop", "--host", "codex"]}]
+    merged["PreToolUse"] = merge_hook_event_entries(
+        merged.get("PreToolUse"),
+        "codex",
+        build_hook_group_entry("workflow _hook pre-tool --host codex"),
+    )
+    merged["Stop"] = merge_hook_event_entries(
+        merged.get("Stop"),
+        "codex",
+        build_hook_group_entry("workflow _hook stop --host codex"),
+    )
     return json.dumps(merged, ensure_ascii=False, indent=2) + "\n"

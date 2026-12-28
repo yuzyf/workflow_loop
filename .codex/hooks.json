@@ -1,23 +1,23 @@
 {
   "PreToolUse": [
     {
-      "command": [
-        "workflow",
-        "_hook",
-        "pre-tool",
-        "--host",
-        "codex"
+      "matcher": "*",
+      "hooks": [
+        {
+          "type": "command",
+          "command": "workflow _hook pre-tool --host codex"
+        }
       ]
     }
   ],
   "Stop": [
     {
-      "command": [
-        "workflow",
-        "_hook",
-        "stop",
-        "--host",
-        "codex"
+      "matcher": "*",
+      "hooks": [
+        {
+          "type": "command",
+          "command": "workflow _hook stop --host codex"
+        }
       ]
     }
   ]

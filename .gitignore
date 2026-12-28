@@ -7,6 +7,11 @@ __pycache__/
 .workflow_loop/state.json
 .workflow_loop/journal.jsonl
 .workflow_loop/test_reports/
+.workflow_loop/runs/
+.workflow_loop/active_run.json
+.workflow_loop/.state.lock
+.workflow_loop/scratch/
+.workflow_loop/manual-close-backups/
 
 # spike stage：已登记的可复用资产随仓库保存（需求交付追踪表按路径引用并要求重跑），
 # 只忽略重新运行会再生成的字节码缓存和纯结果输出

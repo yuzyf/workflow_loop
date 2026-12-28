@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from workflow_loop.adapters.hosts.managed_merge import build_hook_group_entry
 from workflow_loop.adapters.hosts.protocol import (
     DrawioMcpStatus,
     HostProbeResult,
@@ -51,33 +52,53 @@ class AntigravityAdapter:
                 content=_render_hooks_json(existing),
                 host_id=self.host_id,
                 description="Antigravity 原生 PreToolUse 与 Stop 物理墙配置",
+                mode="merged",
+                merge_kind="antigravity_hooks",
+                managed_keys=("workflow-loop",),
             ),
         )
 
     def probe_drawio_mcp(self, project_root: Path, os_rt: OsRuntimePort) -> DrawioMcpStatus:
-        """Check global `~/.gemini/config/mcp_config.json` without faking project `.mcp.json`."""
+        """Check both global Antigravity `mcp_config.json` paths without faking `.mcp.json`."""
         _ = project_root
-        global_cfg = os_rt.home_dir() / ".gemini/config/mcp_config.json"
+        home = os_rt.home_dir()
+        candidates = (
+            home / ".gemini/antigravity/mcp_config.json",
+            home / ".gemini/config/mcp_config.json",
+        )
         runtime_ready = bool(os_rt.which("npx"))
-        data, err = safe_load_json_dict(global_cfg)
-        if data is None:
-            return DrawioMcpStatus(
-                host_id=self.host_id,
-                configured=False,
-                config_path=str(global_cfg),
-                runtime_ready=runtime_ready,
-                requires_global_manual_step=True,
-                detail=err,
-            )
-        servers = data.get("mcpServers")
-        configured = isinstance(servers, dict) and "drawio" in servers
+        fallback_path: Path | None = None
+        fallback_err = ""
+        for cfg in candidates:
+            if not cfg.exists():
+                continue
+            if fallback_path is None:
+                fallback_path = cfg
+            data, err = safe_load_json_dict(cfg)
+            if data is None:
+                fallback_err = fallback_err or err
+                continue
+            servers = data.get("mcpServers")
+            if isinstance(servers, dict) and "drawio" in servers:
+                return DrawioMcpStatus(
+                    host_id=self.host_id,
+                    configured=True,
+                    config_path=str(cfg),
+                    runtime_ready=runtime_ready,
+                    requires_global_manual_step=True,
+                    detail=f"已在全局配置 {cfg} 探测到 mcpServers.drawio",
+                )
+        selected = fallback_path or candidates[0]
+        detail = (
+            fallback_err or "Antigravity 仅支持全局或插件级 MCP 配置，不创建虚构的项目根 .mcp.json"
+        )
         return DrawioMcpStatus(
             host_id=self.host_id,
-            configured=configured,
-            config_path=str(global_cfg),
+            configured=False,
+            config_path=str(selected),
             runtime_ready=runtime_ready,
             requires_global_manual_step=True,
-            detail="Antigravity 仅支持全局或插件级 MCP 配置，不创建虚构的项目根 .mcp.json",
+            detail=detail,
         )
 
     def plan_drawio_mcp_patch(
@@ -112,12 +133,10 @@ class AntigravityAdapter:
 
 def _render_hooks_json(existing: dict[str, object]) -> str:
     merged = dict(existing)
-    merged["workflow_loop_pre_tool"] = {
-        "event": "PreToolUse",
-        "command": ["workflow", "_hook", "pre-tool", "--host", "antigravity"],
-    }
-    merged["workflow_loop_stop_guard"] = {
-        "event": "Stop",
-        "command": ["workflow", "_hook", "stop", "--host", "antigravity"],
+    merged.pop("workflow_loop_pre_tool", None)
+    merged.pop("workflow_loop_stop_guard", None)
+    merged["workflow-loop"] = {
+        "PreToolUse": [build_hook_group_entry("workflow _hook pre-tool --host antigravity")],
+        "Stop": [{"type": "command", "command": "workflow _hook stop --host antigravity"}],
     }
     return json.dumps(merged, ensure_ascii=False, indent=2) + "\n"

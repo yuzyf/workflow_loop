@@ -6,6 +6,10 @@ import json
 from pathlib import Path
 from typing import cast
 
+from workflow_loop.adapters.hosts.managed_merge import (
+    build_hook_group_entry,
+    merge_hook_event_entries,
+)
 from workflow_loop.adapters.hosts.protocol import (
     DrawioMcpStatus,
     HostProbeResult,
@@ -72,6 +76,9 @@ class ClaudeCodeAdapter:
                     content=_render_settings_json(existing),
                     host_id=self.host_id,
                     description="Claude Code 原生 PreToolUse 与 Stop 物理墙配置",
+                    mode="merged",
+                    merge_kind="claude_settings_hooks",
+                    managed_keys=("hooks.PreToolUse", "hooks.Stop"),
                 )
             )
         return tuple(specs)
@@ -124,6 +131,8 @@ class ClaudeCodeAdapter:
             snippet=snippet,
             writable=writable,
             manual_fallback=err or "可手动合并到 .mcp.json，或使用内置模板降级模式",
+            merge_kind="mcp_json_drawio",
+            managed_keys=("mcpServers.drawio",),
         )
 
 
@@ -131,11 +140,15 @@ def _render_settings_json(existing: dict[str, object]) -> str:
     merged = dict(existing)
     raw_hooks = merged.get("hooks")
     hooks = dict(cast(dict[str, object], raw_hooks)) if isinstance(raw_hooks, dict) else {}
-    hooks["PreToolUse"] = [
-        {"command": "workflow _hook pre-tool --host claude_code"},
-    ]
-    hooks["Stop"] = [
-        {"command": "workflow _hook stop --host claude_code"},
-    ]
+    hooks["PreToolUse"] = merge_hook_event_entries(
+        hooks.get("PreToolUse"),
+        "claude_code",
+        build_hook_group_entry("workflow _hook pre-tool --host claude_code"),
+    )
+    hooks["Stop"] = merge_hook_event_entries(
+        hooks.get("Stop"),
+        "claude_code",
+        build_hook_group_entry("workflow _hook stop --host claude_code"),
+    )
     merged["hooks"] = hooks
     return json.dumps(merged, ensure_ascii=False, indent=2) + "\n"

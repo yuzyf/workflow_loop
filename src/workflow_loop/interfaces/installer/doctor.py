@@ -82,7 +82,9 @@ def run_environment_doctor(
     py_ok = py_ver >= MIN_PYTHON
     tools = {name: bool(os_rt.which(name)) for name in _resolve_doctor_tools(root)}
     test_entry_info = _inspect_test_entry(root, os_rt)
-    probes = [asdict(adapter.probe(root, os_rt)) for adapter in list_host_adapters(hosts)]
+    adapters = list_host_adapters(hosts)
+    probes = [asdict(adapter.probe(root, os_rt)) for adapter in adapters]
+    drawio_mcp = [asdict(adapter.probe_drawio_mcp(root, os_rt)) for adapter in adapters]
     return {
         "version": __version__,
         "python_version": ".".join(str(x) for x in py_ver),
@@ -92,6 +94,7 @@ def run_environment_doctor(
         "test_entry": test_entry_info,
         "status": inspect_status(root).to_dict(),
         "hosts": probes,
+        "drawio_mcp": drawio_mcp,
     }
 
 

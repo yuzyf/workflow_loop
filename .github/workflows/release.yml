@@ -164,7 +164,13 @@ jobs:
           PY
           export PATH="${UV_TOOL_BIN_DIR}:${PATH}"
           # 准备离线依赖与业务文件，演练预检、升级与独立卸载
-          python3 -m pip download --only-binary=:all: packaging -d "${GITHUB_WORKSPACE}/dist"
+          python3 - "${GITHUB_WORKSPACE}/pyproject.toml" "${GITHUB_WORKSPACE}/dist" <<'PY'
+          import subprocess, sys, tomllib
+          from pathlib import Path
+          deps = tomllib.loads(Path(sys.argv[1]).read_text(encoding="utf-8")).get("project", {}).get("dependencies", [])
+          if deps:
+              subprocess.run([sys.executable, "-m", "pip", "download", "--only-binary=:all:", "-d", sys.argv[2], *deps], check=True)
+          PY
           printf 'business-sentinel' > "$proj/business.txt"
           mkdir -p "$proj/spec"
           printf '# 产品总说明\n' > "$proj/spec/产品总说明.md"
@@ -247,7 +253,13 @@ jobs:
           assert payload["status"]["installed_version"] == expected, payload
           PY
           export PATH="${UV_TOOL_BIN_DIR}:${PATH}"
-          python3 -m pip download --only-binary=:all: packaging -d "${GITHUB_WORKSPACE}/dist"
+          python3 - "${GITHUB_WORKSPACE}/pyproject.toml" "${GITHUB_WORKSPACE}/dist" <<'PY'
+          import subprocess, sys, tomllib
+          from pathlib import Path
+          deps = tomllib.loads(Path(sys.argv[1]).read_text(encoding="utf-8")).get("project", {}).get("dependencies", [])
+          if deps:
+              subprocess.run([sys.executable, "-m", "pip", "download", "--only-binary=:all:", "-d", sys.argv[2], *deps], check=True)
+          PY
           printf 'business-sentinel' > "$proj/business.txt"
           mkdir -p "$proj/spec"
           printf '# 产品总说明\n' > "$proj/spec/产品总说明.md"
@@ -302,7 +314,7 @@ jobs:
           $doctor = (& $workflow --project-root $proj maintain doctor --json | Out-String | ConvertFrom-Json)
           if ($doctor.version -ne $env:PRODUCT_VERSION) { Write-Error "全局命令版本不匹配"; exit 1 }
           if ($doctor.status.installed_version -ne $env:PRODUCT_VERSION) { Write-Error "项目 installed_version 不匹配"; exit 1 }
-          python -m pip download --only-binary=:all: packaging -d "$env:GITHUB_WORKSPACE\dist"
+          python -c "import subprocess, sys, tomllib; from pathlib import Path; deps = tomllib.loads(Path(sys.argv[1]).read_text(encoding='utf-8')).get('project', {}).get('dependencies', []); deps and subprocess.run([sys.executable, '-m', 'pip', 'download', '--only-binary=:all:', '-d', sys.argv[2], *deps], check=True)" "$env:GITHUB_WORKSPACE\pyproject.toml" "$env:GITHUB_WORKSPACE\dist"
           $installed.installed_version = "0.0.9"
           [System.IO.File]::WriteAllText($marker, ($installed | ConvertTo-Json -Depth 10), (New-Object System.Text.UTF8Encoding($false)))
           [System.IO.File]::WriteAllText((Join-Path $proj "business.txt"), "business-sentinel")
@@ -355,7 +367,7 @@ jobs:
           $doctor = (& $workflow --project-root $proj maintain doctor --json | Out-String | ConvertFrom-Json)
           if ($doctor.version -ne $env:PRODUCT_VERSION) { Write-Error "全局命令版本不匹配"; exit 1 }
           if ($doctor.status.installed_version -ne $env:PRODUCT_VERSION) { Write-Error "项目 installed_version 不匹配"; exit 1 }
-          python -m pip download --only-binary=:all: packaging -d "$env:GITHUB_WORKSPACE\dist"
+          python -c "import subprocess, sys, tomllib; from pathlib import Path; deps = tomllib.loads(Path(sys.argv[1]).read_text(encoding='utf-8')).get('project', {}).get('dependencies', []); deps and subprocess.run([sys.executable, '-m', 'pip', 'download', '--only-binary=:all:', '-d', sys.argv[2], *deps], check=True)" "$env:GITHUB_WORKSPACE\pyproject.toml" "$env:GITHUB_WORKSPACE\dist"
           $installed.installed_version = "0.0.9"
           [System.IO.File]::WriteAllText($marker, ($installed | ConvertTo-Json -Depth 10), (New-Object System.Text.UTF8Encoding($false)))
           [System.IO.File]::WriteAllText((Join-Path $proj "business.txt"), "business-sentinel")
@@ -391,12 +403,16 @@ jobs:
       - name: 检查 PyPI 是否已存在 2.0.0
         run: |
           set -euo pipefail
-          status=$(curl -s -o /dev/null -w "%{http_code}" "https://pypi.org/pypi/workflow-loop/${PRODUCT_VERSION}/json")
+          status=$(curl -s -o /dev/null -w "%{http_code}" "https://pypi.org/pypi/workflow-loop/${PRODUCT_VERSION}/json" || echo "000")
           if [ "$status" = "200" ]; then
-            echo "PyPI 已存在 workflow-loop ${PRODUCT_VERSION}，发布任务停止；不能删除、覆盖或重发。"
+            echo "PyPI 已存在 workflow-loop ${PRODUCT_VERSION}，发布任务停止；不能删除、覆盖或重发。" >&2
             exit 1
           fi
-          echo "PyPI 尚无 workflow-loop ${PRODUCT_VERSION}，可以发布。"
+          if [ "$status" != "404" ]; then
+            echo "查询 PyPI 版本状态异常（HTTP ${status}，仅 404 允许发布），发布任务停止。" >&2
+            exit 1
+          fi
+          echo "PyPI 尚无 workflow-loop ${PRODUCT_VERSION}（HTTP 404），可以发布。"
       - uses: actions/download-artifact@v4
         with:
           name: dist

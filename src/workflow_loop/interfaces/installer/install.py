@@ -3,11 +3,16 @@
 from __future__ import annotations
 
 import shutil
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import cast
 
 from workflow_loop import __version__
+from workflow_loop.adapters.hosts.managed_merge import (
+    build_managed_records,
+    cleanup_managed_record,
+    render_updated_gitignore,
+)
 from workflow_loop.adapters.hosts.protocol import ManagedFileSpec, McpPatchPlan
 from workflow_loop.adapters.hosts.registry import list_host_adapters
 from workflow_loop.core.atomic_io import (
@@ -22,6 +27,50 @@ from workflow_loop.core.models import ProjectConfig
 from workflow_loop.core.path_guard import resolve_in_root
 from workflow_loop.core.ports import OsRuntimePort
 from workflow_loop.core.prompting import load_manifest, read_prompt_resource
+
+_PRESERVED_LIST_KEYS: tuple[str, ...] = (
+    "quality_gates",
+    "test_paths",
+    "test_globs",
+    "extra_code_extensions",
+)
+
+
+@dataclass(slots=True)
+class _InstallTx:
+    """In-memory transaction ledger tracking backups and newly created directories."""
+
+    root: Path
+    backups: list[tuple[Path, bytes | None]] = field(default_factory=list)
+    created_dirs: list[Path] = field(default_factory=list)
+
+    def backup(self, target: Path) -> None:
+        if any(existing == target for existing, _ in self.backups):
+            return
+        if target.exists():
+            self.backups.append((target, target.read_bytes()))
+            return
+        self.backups.append((target, None))
+        parent = target.parent
+        missing: list[Path] = []
+        while parent != self.root and not parent.exists():
+            missing.append(parent)
+            parent = parent.parent
+        for directory in reversed(missing):
+            if directory not in self.created_dirs:
+                self.created_dirs.append(directory)
+
+    def rollback(self) -> None:
+        for path, previous in reversed(self.backups):
+            if previous is None:
+                if path.exists():
+                    path.unlink()
+            else:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(previous)
+        for directory in reversed(self.created_dirs):
+            if directory.exists() and not any(directory.iterdir()):
+                shutil.rmtree(directory, ignore_errors=True)
 
 
 @dataclass(frozen=True, slots=True)
@@ -44,7 +93,12 @@ class InstallPlan:
             "enabled_hosts": list(self.enabled_hosts),
             "machine_changes": list(self.machine_changes),
             "project_files": [
-                {"path": item.rel_path, "host": item.host_id, "desc": item.description}
+                {
+                    "path": item.rel_path,
+                    "host": item.host_id,
+                    "mode": item.mode,
+                    "desc": item.description,
+                }
                 for item in self.managed_files
             ],
             "mcp_patches": [
@@ -71,11 +125,10 @@ def plan_install(
     """Inspect project and host environment without modifying a single file."""
     adapters = list_host_adapters(host_ids)
     selected_hosts = tuple(adapter.host_id for adapter in adapters)
-    agents_content = read_prompt_resource("host/agents_md.md")
     managed: list[ManagedFileSpec] = [
         ManagedFileSpec(
             rel_path="AGENTS.md",
-            content=agents_content,
+            content=read_prompt_resource("host/agents_md.md"),
             host_id="core",
             description="Workflow Loop v2.0 极薄主控契约入口",
         )
@@ -84,8 +137,7 @@ def plan_install(
     any_mcp_configured = False
     for adapter in adapters:
         managed.extend(adapter.plan_managed_files(project_root))
-        status = adapter.probe_drawio_mcp(project_root, os_rt)
-        if status.configured:
+        if adapter.probe_drawio_mcp(project_root, os_rt).configured:
             any_mcp_configured = True
         patch = adapter.plan_drawio_mcp_patch(project_root, os_rt)
         if patch is not None:
@@ -96,12 +148,11 @@ def plan_install(
         if (any_mcp_configured or (apply_mcp_patches and writable_patches))
         else "degraded_template"
     )
-    machine_changes = _detect_machine_changes(os_rt)
     return InstallPlan(
         project_root=str(project_root.resolve()),
         target_version=__version__,
         enabled_hosts=selected_hosts,
-        machine_changes=machine_changes,
+        machine_changes=_detect_machine_changes(os_rt),
         managed_files=tuple(managed),
         mcp_patches=tuple(mcp_patches),
         drawio_mcp_mode=mcp_mode,
@@ -123,124 +174,134 @@ def apply_install(
 ) -> CheckReport:
     """Execute transactional install with backup, digest registration, self-checks, and rollback."""
     root = project_root.resolve()
-    backups: list[tuple[Path, bytes | None]] = []
-    created_dirs: list[Path] = []
+    old_project = _load_existing_json_safe(root / ".workflow_loop/project.json")
+    old_managed = _load_existing_managed_records(root)
+    tx = _InstallTx(root=root)
     try:
-        _backup_and_write_managed(root, plan, backups, created_dirs, simulate_failure_at)
-        if apply_mcp_patches:
-            _apply_writable_mcp_patches(root, plan, backups, created_dirs)
-        _write_project_metadata(root, plan, backups, created_dirs)
+        _write_managed_files(tx, plan, simulate_failure_at)
+        mcp_records = _apply_writable_mcp_patches(tx, plan) if apply_mcp_patches else []
+        _ensure_project_gitignore(tx)
+        new_records = build_managed_records(
+            root, plan.managed_files, plan.enabled_hosts, old_managed, mcp_records
+        )
+        _cleanup_removed_managed(tx, old_managed, new_records)
+        _write_project_metadata(tx, plan, old_project, new_records)
         report = run_self_checks(root)
         if not report.passed:
             raise WorkflowError("INSTALL_SELF_CHECK_FAILED", "安装收尾四项自检未通过")
         return report
     except Exception:
-        _rollback_install(backups, created_dirs)
+        tx.rollback()
         raise
 
 
-def _record_backup(
-    target: Path,
-    backups: list[tuple[Path, bytes | None]],
-    created_dirs: list[Path],
-    root: Path,
-) -> None:
-    if any(existing == target for existing, _ in backups):
-        return
-    if target.exists():
-        backups.append((target, target.read_bytes()))
-        return
-    backups.append((target, None))
-    parent = target.parent
-    missing_parents: list[Path] = []
-    while parent != root and not parent.exists():
-        missing_parents.append(parent)
-        parent = parent.parent
-    for directory in reversed(missing_parents):
-        if directory not in created_dirs:
-            created_dirs.append(directory)
+def _load_existing_json_safe(path: Path) -> dict[str, object]:
+    if not path.is_file():
+        return {}
+    try:
+        return read_json_object(path)
+    except WorkflowError:
+        return {}
 
 
-def _backup_and_write_managed(
-    root: Path,
-    plan: InstallPlan,
-    backups: list[tuple[Path, bytes | None]],
-    created_dirs: list[Path],
-    simulate_failure_at: str,
-) -> None:
+def _load_existing_managed_records(root: Path) -> list[dict[str, object]]:
+    data = _load_existing_json_safe(root / ".workflow_loop/managed_files.json")
+    raw = data.get("files")
+    if not isinstance(raw, list):
+        return []
+    return [cast(dict[str, object], item) for item in raw if isinstance(item, dict)]
+
+
+def _write_managed_files(tx: _InstallTx, plan: InstallPlan, simulate_failure_at: str) -> None:
     for spec in plan.managed_files:
         if simulate_failure_at and spec.rel_path == simulate_failure_at:
             raise OSError(f"模拟写入失败：{spec.rel_path}")
-        target = resolve_in_root(root, spec.rel_path)
-        _record_backup(target, backups, created_dirs, root)
+        target = resolve_in_root(tx.root, spec.rel_path)
+        tx.backup(target)
         atomic_write_text(target, spec.content)
 
 
-def _apply_writable_mcp_patches(
-    root: Path,
-    plan: InstallPlan,
-    backups: list[tuple[Path, bytes | None]],
-    created_dirs: list[Path],
-) -> None:
+def _apply_writable_mcp_patches(tx: _InstallTx, plan: InstallPlan) -> list[dict[str, object]]:
+    records: list[dict[str, object]] = []
     for patch in plan.mcp_patches:
         if not patch.writable:
             continue
-        target = resolve_in_root(root, patch.target_path)
-        _record_backup(target, backups, created_dirs, root)
+        target = resolve_in_root(tx.root, patch.target_path)
+        tx.backup(target)
         atomic_write_text(target, patch.snippet)
+        records.append(
+            {
+                "rel_path": patch.target_path,
+                "host_id": patch.host_id,
+                "sha256": sha256_text(patch.snippet),
+                "mode": "merged",
+                "merge_kind": patch.merge_kind,
+                "managed_keys": list(patch.managed_keys),
+            }
+        )
+    return records
+
+
+def _ensure_project_gitignore(tx: _InstallTx) -> None:
+    gitignore = tx.root / ".gitignore"
+    existing = gitignore.read_text(encoding="utf-8") if gitignore.is_file() else ""
+    updated = render_updated_gitignore(existing)
+    if updated == existing and gitignore.is_file():
+        return
+    tx.backup(gitignore)
+    atomic_write_text(gitignore, updated)
+
+
+def _cleanup_removed_managed(
+    tx: _InstallTx,
+    old_managed: list[dict[str, object]],
+    new_records: list[dict[str, object]],
+) -> None:
+    new_paths = {str(rec.get("rel_path", "")) for rec in new_records}
+    for old_rec in old_managed:
+        rel = str(old_rec.get("rel_path", ""))
+        if not rel or rel in new_paths:
+            continue
+        target = resolve_in_root(tx.root, rel)
+        if target.is_file():
+            tx.backup(target)
+            cleanup_managed_record(tx.root, old_rec)
 
 
 def _write_project_metadata(
-    root: Path,
+    tx: _InstallTx,
     plan: InstallPlan,
-    backups: list[tuple[Path, bytes | None]],
-    created_dirs: list[Path],
+    old_project: dict[str, object],
+    managed_records: list[dict[str, object]],
 ) -> None:
-    wf_dir = root / ".workflow_loop"
-    project_path = wf_dir / "project.json"
-    managed_path = wf_dir / "managed_files.json"
-    active_path = wf_dir / "active_run.json"
+    wf_dir = tx.root / ".workflow_loop"
+    project_path, managed_path, active_path = (
+        wf_dir / "project.json",
+        wf_dir / "managed_files.json",
+        wf_dir / "active_run.json",
+    )
     for meta_file in (project_path, managed_path, active_path):
-        _record_backup(meta_file, backups, created_dirs, root)
-    config = ProjectConfig(
+        tx.backup(meta_file)
+    design_init = bool(
+        old_project.get("design_initialized", old_project.get("project_design_initialized", False))
+    )
+    payload = ProjectConfig(
         schema_version=2,
         installed_version=plan.target_version,
-        design_initialized=False,
+        design_initialized=design_init,
         enabled_hosts=plan.enabled_hosts,
         drawio_mcp_mode=plan.drawio_mcp_mode,
         test_entry={},
-    )
-    atomic_write_json(project_path, config.to_dict())
-    managed_records = [
-        {
-            "rel_path": spec.rel_path,
-            "host_id": spec.host_id,
-            "sha256": sha256_text(spec.content),
-        }
-        for spec in plan.managed_files
-    ]
-    atomic_write_json(
-        managed_path,
-        {"schema_version": 2, "files": managed_records},
-    )
+    ).to_dict()
+    if isinstance(old_project.get("test_entry"), dict):
+        payload["test_entry"] = old_project["test_entry"]
+    for key in _PRESERVED_LIST_KEYS:
+        if key in old_project and isinstance(old_project[key], list):
+            payload[key] = old_project[key]
+    atomic_write_json(project_path, payload)
+    atomic_write_json(managed_path, {"schema_version": 2, "files": managed_records})
     if not active_path.exists():
         atomic_write_json(active_path, {"active_run_id": None})
-
-
-def _rollback_install(
-    backups: list[tuple[Path, bytes | None]],
-    created_dirs: list[Path],
-) -> None:
-    for path, previous in reversed(backups):
-        if previous is None:
-            if path.exists():
-                path.unlink()
-        else:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(previous)
-    for directory in reversed(created_dirs):
-        if directory.exists() and not any(directory.iterdir()):
-            shutil.rmtree(directory, ignore_errors=True)
 
 
 def run_self_checks(project_root: Path) -> CheckReport:
@@ -310,10 +371,8 @@ def _check_managed_digests(root: Path, items: list[DiagnosticItem]) -> None:
         )
         return
     data = read_json_object(managed_path)
-    records = cast(list[dict[str, object]], data.get("files", []))
-    for rec in records:
-        rel_path = str(rec.get("rel_path", ""))
-        expected_hash = str(rec.get("sha256", ""))
+    for rec in cast(list[dict[str, object]], data.get("files", [])):
+        rel_path, expected_hash = str(rec.get("rel_path", "")), str(rec.get("sha256", ""))
         target = root / rel_path
         if not target.is_file():
             items.append(

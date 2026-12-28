@@ -165,12 +165,27 @@ def seed_v041_project(
     (root / "spec/产品总说明.md").write_text("# 产品总说明\n\n保持原样。\n", encoding="utf-8")
 
 
-def copy_release_carriers(dest: Path) -> None:
+def copy_release_carriers(dest: Path, *, init_git: bool = True) -> None:
     """Copy all repository version carrier files into an isolated directory."""
     for rel_path in RELEASE_CARRIER_FILES:
         dst_file = dest / rel_path
         dst_file.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(REPO_ROOT / rel_path, dst_file)
+    if init_git:
+        init_clean_git_repo(dest)
+
+
+def init_clean_git_repo(repo_dir: Path, *, branch: str = "main") -> None:
+    """Initialize a clean git repository on the given branch with one baseline commit."""
+    for argv in (
+        ["git", "init", "-b", branch],
+        ["git", "config", "user.name", "Test Bot"],
+        ["git", "config", "user.email", "test@example.com"],
+        ["git", "add", "."],
+        ["git", "commit", "-m", "chore: baseline"],
+    ):
+        proc = subprocess.run(argv, cwd=repo_dir, capture_output=True, text=True, check=False)
+        assert proc.returncode == 0, f"{argv} failed: {proc.stderr}"
 
 
 def _write_executable(path: Path, content: str) -> None:

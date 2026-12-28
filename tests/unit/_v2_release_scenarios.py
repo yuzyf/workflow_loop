@@ -197,14 +197,14 @@ def verify_release_midway_failure(base: Path, capsys: pytest.CaptureFixture[str]
     assert rc != 0
     assert executed_steps == [
         "更新依赖锁定",
-        "纳入当前全部修改",
+        "暂存版本更新文件",
         "创建发布提交",
         "推送远程默认分支",
     ]
     for token in (
         "推送远程默认分支",
         "更新依赖锁定",
-        "纳入当前全部修改",
+        "暂存版本更新文件",
         "创建发布提交",
         "创建本地版本标签",
         "推送版本标签",

@@ -1451,7 +1451,7 @@
         <mxCell id="p02_r4_c1" value="&lt;b&gt;2. 🛑 写操作前等你一次同意&lt;/b&gt;&lt;br&gt;输入：改动清单(含MCP/拦截规则；v0.4未结旧轮直接拦住)&lt;br&gt;输出：你的确认或取消" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFEDD5;strokeColor=#EA580C;strokeWidth=1.8;fontColor=#7C2D12;fontSize=10;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;" vertex="1" parent="1">
           <mxGeometry x="698" y="890" width="308" height="96" as="geometry" />
         </mxCell>
-        <mxCell id="p02_r4_c2" value="&lt;b&gt;3. 事务执行并跑 4 项自检&lt;/b&gt;&lt;br&gt;输入：确认参数(+migrate-spec按需拉①调研员分析旧文档)&lt;br&gt;输出：更新受管文件或拆分出 spec/tech/，失败完整回滚" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DCFCE7;strokeColor=#16A34A;strokeWidth=1.5;fontColor=#14532D;fontSize=10;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;" vertex="1" parent="1">
+        <mxCell id="p02_r4_c2" value="&lt;b&gt;3. 事务执行并跑 4 项自检&lt;/b&gt;&lt;br&gt;输入：确认参数(+migrate-spec按需拉①调研员分析旧文档)&lt;br&gt;输出：区分独占/合并刷新并维护 .gitignore 或拆出合规 spec/tech/，失败完整回滚" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DCFCE7;strokeColor=#16A34A;strokeWidth=1.5;fontColor=#14532D;fontSize=10;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;" vertex="1" parent="1">
           <mxGeometry x="1032" y="890" width="308" height="96" as="geometry" />
         </mxCell>
         <mxCell id="p02_s5" value="&lt;b&gt;策略05 · 从零做 (from_scratch)&lt;/b&gt;&lt;br&gt;拉全套 6 个子 AI · 4 次停下确认" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EFF6FF;strokeColor=#2563EB;strokeWidth=1.8;fontColor=#1E3A8A;fontSize=11;align=left;verticalAlign=middle;spacingLeft=10;spacingRight=8;" vertex="1" parent="1">
@@ -2411,16 +2411,16 @@
         <mxCell id="p04_r3_c1" value="&lt;b&gt;2. 轻任务：给你看真实核对结果，你确认就收工&lt;/b&gt;&lt;br&gt;绝不光嘴上说做好了；confirm --gate light_done 结束" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DCFCE7;strokeColor=#16A34A;strokeWidth=1.5;fontColor=#14532D;fontSize=10;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;" vertex="1" parent="1">
           <mxGeometry x="692" y="998" width="290" height="104" as="geometry" />
         </mxCell>
-        <mxCell id="p04_r3_c2" value="&lt;b&gt;3. 安装/升级：先修上次残余事务并核对版本&lt;/b&gt;&lt;br&gt;查 Python≥3.11、探测 5 大编辑器和 drawio 插件&lt;br&gt;升级核对两边发布源版本一致、拒绝降级、老版0.4有未结活先拦住" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DBEAFE;strokeColor=#2563EB;strokeWidth=1.4;fontColor=#0F172A;fontSize=10;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;" vertex="1" parent="1">
+        <mxCell id="p04_r3_c2" value="&lt;b&gt;3. 安装/升级：查环境并保留原有配置&lt;/b&gt;&lt;br&gt;查 Python≥3.11、探测 5 大编辑器和双路径 drawio 插件&lt;br&gt;升级拒绝降级、保留已启用宿主与自定义配置、老版0.4未结活先拦住" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DBEAFE;strokeColor=#2563EB;strokeWidth=1.4;fontColor=#0F172A;fontSize=10;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;" vertex="1" parent="1">
           <mxGeometry x="1020" y="998" width="290" height="104" as="geometry" />
         </mxCell>
         <mxCell id="p04_r3_c2_b" value="&lt;b&gt;1 个文件都不动，说清原因等你处理&lt;/b&gt;&lt;br&gt;老项目有没干完的旧活必须先收工或作废再升级" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEE2E2;strokeColor=#DC2626;strokeWidth=1.5;fontColor=#7F1D1D;fontSize=10;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;" vertex="1" parent="1">
           <mxGeometry x="1020" y="1146" width="290" height="94" as="geometry" />
         </mxCell>
-        <mxCell id="p04_r3_c3" value="&lt;b&gt;4. 先列全量改动清单，你一次同意再安装&lt;/b&gt;&lt;br&gt;列清全局命令、项目规则、编辑器防偷懒拦截规则和可选 drawio 配置&lt;br&gt;装完跑 4 项自检，任何一步失败按记录完整恢复原样" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFEDD5;strokeColor=#EA580C;strokeWidth=1.8;fontColor=#7C2D12;fontSize=10;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;" vertex="1" parent="1">
+        <mxCell id="p04_r3_c3" value="&lt;b&gt;4. 先列全量改动清单，你一次同意再安装&lt;/b&gt;&lt;br&gt;区分独占与合并写入、去重维护 .gitignore、三宿主 Hooks 与可选 drawio 配置&lt;br&gt;装完跑 4 项自检，任何一步失败按记录完整恢复原样" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFEDD5;strokeColor=#EA580C;strokeWidth=1.8;fontColor=#7C2D12;fontSize=10;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;" vertex="1" parent="1">
           <mxGeometry x="1348" y="998" width="290" height="104" as="geometry" />
         </mxCell>
-        <mxCell id="p04_r3_c4" value="&lt;b&gt;5. 设门禁/查规范、拆旧文档 &amp;amp; 安全独立卸载&lt;/b&gt;&lt;br&gt;maintain set-quality-gates/show-standard/migrate-spec 配门禁查 5 份规范与拆旧文档&lt;br&gt;项目卸载和全局卸载分开，只删工具自己写的内容，不碰你的代码和自有PATH" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DCFCE7;strokeColor=#16A34A;strokeWidth=1.5;fontColor=#14532D;fontSize=10;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;" vertex="1" parent="1">
+        <mxCell id="p04_r3_c4" value="&lt;b&gt;5. 设门禁/查规范、拆旧文档 &amp;amp; 安全独立卸载&lt;/b&gt;&lt;br&gt;maintain set-quality-gates/show-standard/migrate-spec 配门禁、查 5 份规范与拆合规 spec/tech/&lt;br&gt;项目/全局独立卸载：删独占文件、合并配置仅剥离本工具项（无二进制安全回退），不动代码与自有PATH" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DCFCE7;strokeColor=#16A34A;strokeWidth=1.5;fontColor=#14532D;fontSize=10;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;" vertex="1" parent="1">
           <mxGeometry x="1676" y="998" width="290" height="104" as="geometry" />
         </mxCell>
         <mxCell id="p04_esn0" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563EB;strokeWidth=1.6;fontSize=9;fontColor=#1E40AF;" edge="1" parent="1" source="p04_s0" target="p04_sn0">

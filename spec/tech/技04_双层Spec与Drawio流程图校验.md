@@ -42,7 +42,7 @@ spec/
 
 ### 3.3 双层必含章节与跨语言路径 / AST 符号核验（`section_checker.py`、`symbol_checker.py`）
 
-- `src/workflow_loop/domains/spec_checker/section_checker.py::check_spec_required_sections` 核对产品与技术文档是否覆盖背景/目的、场景、边界/异常等核心章节（配合内置规范 `prompts/standards/spec_templates.md`，验证位置：`tests/unit/test_os_dispatcher_and_guards.py::test_spec_templates_and_required_sections_checker`）。
+- `src/workflow_loop/domains/spec_checker/section_checker.py::check_spec_required_sections` 核对产品与技术文档是否覆盖背景/目的、场景、边界/异常等核心章节（配合内置规范 `prompts/standards/spec_templates.md`；旧单体架构迁出命令 `src/workflow_loop/interfaces/installer/upgrade.py::apply_migrate_spec` 生成的 `spec/tech/总架构.md` 与 `spec/tech/技01_历史架构迁出说明.md` 亦直接满足全部必填二级标题校验零报错，验证位置：`tests/unit/test_os_dispatcher_and_guards.py::test_spec_templates_and_required_sections_checker`、`tests/unit/test_bugfix_batch3_hooks_installer_release.py::test_ac05_migrate_spec_passes_required_sections_and_keeps_legacy_readonly`）。
 - `src/workflow_loop/domains/spec_checker/symbol_checker.py`（`build_python_symbol_index`、`suggest_similar_symbols`、`check_tech_symbol_references`）统一基于 `SOURCE_CODE_EXTENSIONS` 识别全部跨语言 `文件::符号` 引用（支持 `src`/`lib`/`app`/`pkg`/`tests`/`test`/`autotests`/`include`/`cmd`/`internal` 前缀）：对所有语言先校验引用的源文件真实存在（报 `TECH_DOC_MISSING_CODE_REF`），对 `.py` 文件进一步使用纯标准库 AST 解析验证真实公开符号并结合 `difflib` 给出相近拼写建议。
 
 ### 3.4 `.drawio` 流程图 XML 完整性与规则一致性校验（`drawio_checker.py`）
@@ -84,3 +84,4 @@ spec/
 | 2026-12-26 | 2026-12-25-0254-from_scratch | 同步 | 回填 `section_checker.py`、`symbol_checker.py`（AST 符号核验与拼写建议）、`link_checker.py` 锚点修复及验证入口，清除过时计划词字面量 |
 | 2026-12-28 | 2026-12-26-083321-e92b-bugfix | 同步 | 回填迁移保留的核心章节与内置模板单测入口 `tests/unit/test_os_dispatcher_and_guards.py::test_spec_templates_and_required_sections_checker` |
 | 2026-12-28 | 2026-12-28-030233-71c9-bugfix | 同步 | 同步 `product_boundary.py`/`sync_checker.py`/`symbol_checker.py` 统一接入 `core/project_rules.py` 25 种跨语言源码扩展名与根目录前缀规则，补全非 Python 路径存在性终态校验与 `tests/unit/test_cross_language_and_standards_fixes.py` 验证入口 |
+| 2026-12-28 | 2026-12-28-074227-bd12-bugfix | 同步 | 补充 `upgrade.py::apply_migrate_spec` 迁出骨架直接通过 `section_checker.py::check_spec_required_sections` 零报错校验及 `tests/unit/test_bugfix_batch3_hooks_installer_release.py::test_ac05_migrate_spec_passes_required_sections_and_keeps_legacy_readonly` 验证入口 |

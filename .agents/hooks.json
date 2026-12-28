@@ -1,22 +1,21 @@
 {
-  "workflow_loop_pre_tool": {
-    "event": "PreToolUse",
-    "command": [
-      "workflow",
-      "_hook",
-      "pre-tool",
-      "--host",
-      "antigravity"
-    ]
-  },
-  "workflow_loop_stop_guard": {
-    "event": "Stop",
-    "command": [
-      "workflow",
-      "_hook",
-      "stop",
-      "--host",
-      "antigravity"
+  "workflow-loop": {
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "workflow _hook pre-tool --host antigravity"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "workflow _hook stop --host antigravity"
+      }
     ]
   }
 }

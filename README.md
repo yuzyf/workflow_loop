@@ -152,7 +152,7 @@ workflow maintain migrate-spec --apply
 升级完成后，在支持的编码宿主（Antigravity、Claude Code、Codex、OpenCode、DeepSeek Harness）中直接用大白话提新需求即可，例如：
 - 想给老项目补设计基线不动代码：直接说“帮我摸底补齐当前项目的设计基线”；
 - 想改功能或修缺陷：直接提需求，主 AI 会自动调 `workflow status` 和 `workflow route` 确认路线，并在 4 个关键停车点请你拍板，不需要再手工敲日常命令。
-- **多个已安装项目的注意**：第 2 步把电脑全局命令升到 `2.0.0` 后，其他还在用 `0.4.x` 的项目根目录只需同样进入该目录跑一次第 2 步（或直接跑 `workflow maintain update --version 2.0.0`）把该项目骨架同步到 v2.0 即可。
+- **多个已安装项目的注意**：第 2 步把电脑全局命令升到 `2.0.0` 后，其他还在用 `0.4.x` 的项目根目录只需同样进入该目录跑一次第 2 步（或直接跑 `workflow maintain update --confirm`）把该项目骨架同步到 v2.0 即可。
 
 ## 维护、升级与独立卸载
 
@@ -164,7 +164,7 @@ workflow maintain doctor
 
 # 检查更新并升级（从 v0.4.x 升级前若存在未完结旧轮次会自动阻断并指出位置，保护历史资产）
 workflow maintain update --check
-workflow maintain update --version 2.0.0
+workflow maintain update --confirm
 
 # 将老项目旧版单体 spec/代码架构设计.md 渐进拆分为 spec/tech/ 与流程图（先预览，原文档只读保留）
 workflow maintain migrate-spec --dry-run

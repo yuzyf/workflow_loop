@@ -19,6 +19,17 @@ Workflow Loop v${PRODUCT_VERSION} 安装脚本（macOS / Linux）
 EOF
 }
 
+require_opt_arg() {
+  local opt="$1"
+  local argc="$2"
+  local val="${3:-}"
+  if [[ "${argc}" -lt 2 || -z "${val}" ]]; then
+    echo "错误：选项 ${opt} 缺少参数值。" >&2
+    usage >&2
+    exit 2
+  fi
+}
+
 resolve_workflow_bin() {
   if command -v workflow >/dev/null 2>&1; then
     command -v workflow
@@ -53,14 +64,17 @@ confirm_action() {
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --project)
+      require_opt_arg "$1" "$#" "${2:-}"
       PROJECT_ROOT="$2"
       shift 2
       ;;
     --host)
+      require_opt_arg "$1" "$#" "${2:-}"
       HOSTS+=("$2")
       shift 2
       ;;
     --package-spec)
+      require_opt_arg "$1" "$#" "${2:-}"
       PACKAGE_SPEC="$2"
       shift 2
       ;;
@@ -112,8 +126,9 @@ done
 echo "=== Workflow Loop v${PRODUCT_VERSION} 安装预览（只读，未修改任何文件）==="
 echo "- 电脑侧动作：通过 uv tool install 安装或更新全局命令 workflow（来源：${PACKAGE_SPEC}，不修改用户已有 PATH）"
 echo "- 项目侧目录：${PROJECT_ROOT}"
-if command -v workflow >/dev/null 2>&1; then
-  workflow --project-root "${PROJECT_ROOT}" maintain install "${HOST_ARGS[@]+"${HOST_ARGS[@]}"}" --json || true
+EXISTING_WF_BIN="$(resolve_workflow_bin)"
+if [[ -x "${EXISTING_WF_BIN}" ]] && "${EXISTING_WF_BIN}" maintain --help >/dev/null 2>&1; then
+  "${EXISTING_WF_BIN}" --project-root "${PROJECT_ROOT}" maintain install "${HOST_ARGS[@]+"${HOST_ARGS[@]}"}" --json || true
 else
   echo "- 项目侧动作：安装全局命令后，将在项目目录生成 AGENTS.md、.workflow_loop/ 及所选宿主受管文件并执行四项自检。"
 fi
