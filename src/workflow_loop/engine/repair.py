@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -29,8 +30,34 @@ _ENV_KEYWORDS = (
     "connectionerror",
     "network is unreachable",
     "temporary failure in name resolution",
-    "filenotfounderror: [errno 2] no such file or directory: 'uv'",
+    "can't open file",
+    "no `pyproject.toml` found",
+    "no pyproject.toml found",
+    "executable file not found",
+    "is not recognized as an internal or external command",
+    "the system cannot find the file specified",
+    "(rc=127)",
 )
+
+_TC_PREFIX_PATTERN = r"(?:[A-Za-z0-9_.-]+:[ \t]+)?"
+_CODE_TRACEBACK_RE = re.compile(
+    rf"(?:^[ \t]*{_TC_PREFIX_PATTERN}FAILED[ \t]+|"
+    r"Traceback \(most recent call last\):|"
+    rf'^[ \t]*{_TC_PREFIX_PATTERN}File "[^"\n]+", line \d+)',
+    re.MULTILINE,
+)
+_MISSING_EXEC_ERRNO2_RE = re.compile(
+    rf"^[ \t]*{_TC_PREFIX_PATTERN}(?:FileNotFoundError:[ \t]*)?"
+    r"\[Errno 2\]\s+No such file or directory:\s*"
+    r"['\"]([A-Za-z0-9_+-]+(?:\.\d+|\.(?:exe|bat|cmd|sh|com))?)['\"][ \t]*$",
+    re.IGNORECASE,
+)
+
+
+def _is_missing_executable_errno2(raw_output: str) -> bool:
+    if _CODE_TRACEBACK_RE.search(raw_output):
+        return False
+    return any(_MISSING_EXEC_ERRNO2_RE.match(line) for line in raw_output.splitlines())
 
 
 def classify_failure(
@@ -44,6 +71,8 @@ def classify_failure(
         return FailureClass.RULE_C
     lowered = raw_output.lower()
     if any(keyword in lowered for keyword in _ENV_KEYWORDS):
+        return FailureClass.ENV_A
+    if _is_missing_executable_errno2(raw_output):
         return FailureClass.ENV_A
     return FailureClass.CODE_B
 

@@ -25,6 +25,7 @@ _FIELD_LABELS: tuple[tuple[str, str], ...] = (
     ("python_version", "Python 版本"),
     ("python_ok", "Python 达标(>=3.11)"),
     ("platform", "当前平台"),
+    ("configured", "是否已配置质量门禁"),
     ("spike_id", "穿刺项编号"),
     ("asset_dir", "穿刺资产目录"),
     ("preview_hash", "预览校验哈希"),
@@ -51,6 +52,9 @@ def format_plain_guidance(title: str, summary: str, next_cli: str = "") -> str:
 
 def format_plain_payload(title: str, payload: Mapping[str, object]) -> str:
     """Render structured command payloads into clean human-readable Chinese lines."""
+    content = payload.get("content")
+    if isinstance(content, str) and content.strip():
+        return content.rstrip()
     lines: list[str] = []
     for key, label in _FIELD_LABELS:
         val = payload.get(key)
@@ -70,15 +74,15 @@ def format_plain_payload(title: str, payload: Mapping[str, object]) -> str:
 
 
 def _append_list_highlights(payload: Mapping[str, object], lines: list[str]) -> None:
-    strategies = payload.get("strategies")
-    if isinstance(strategies, list) and strategies:
-        names = [
-            f"{item.get('id')}（{item.get('title')}）"
-            for item in strategies
-            if isinstance(item, dict)
-        ]
-        if names:
-            lines.append("- 可选路线：" + "、".join(names))
+    _append_strategy_highlights(payload.get("strategies"), lines)
+    _append_quality_gate_highlights(payload.get("quality_gates"), lines)
+    for key, label in (
+        ("standards", "内置标准规范"),
+        ("host_templates", "内置宿主模板"),
+    ):
+        items = payload.get(key)
+        if isinstance(items, list) and items:
+            lines.append(f"- {label}（{len(items)} 项）：" + "、".join(str(x) for x in items))
     for key, label in (
         ("will_remove", "待删除受管项"),
         ("restorable_old_files", "将还原旧文件"),
@@ -90,3 +94,25 @@ def _append_list_highlights(payload: Mapping[str, object], lines: list[str]) -> 
         items = payload.get(key)
         if isinstance(items, list) and items:
             lines.append(f"- {label}（{len(items)} 项）：" + "、".join(str(x) for x in items[:6]))
+
+
+def _append_strategy_highlights(raw: object, lines: list[str]) -> None:
+    if not isinstance(raw, list) or not raw:
+        return
+    names = [f"{item.get('id')}（{item.get('title')}）" for item in raw if isinstance(item, dict)]
+    if names:
+        lines.append("- 可选路线：" + "、".join(names))
+
+
+def _append_quality_gate_highlights(raw: object, lines: list[str]) -> None:
+    if not isinstance(raw, list):
+        return
+    names = [
+        str(item.get("name", "")).strip()
+        for item in raw
+        if isinstance(item, dict) and str(item.get("name", "")).strip()
+    ]
+    if names:
+        lines.append(f"- 已配置质量门禁（{len(names)} 项）：" + "、".join(names))
+        return
+    lines.append("- 已配置质量门禁（0 项）：无")

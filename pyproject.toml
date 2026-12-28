@@ -12,6 +12,9 @@ dependencies = ["packaging>=24.0"]
 [project.scripts]
 workflow = "workflow_loop.interfaces.cli.main:main"
 
+[project.entry-points.pytest11]
+"workflow_loop.test_report" = "workflow_loop.test_report"
+
 [project.urls]
 Homepage = "https://github.com/yuzyf/workflow_loop"
 Repository = "https://github.com/yuzyf/workflow_loop"

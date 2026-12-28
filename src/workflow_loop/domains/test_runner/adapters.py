@@ -9,12 +9,14 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from workflow_loop.core.errors import WorkflowError
+from workflow_loop.core.project_rules import SOURCE_CODE_EXTENSIONS
 
 _TARGET_LINE_RE = re.compile(r"^WORKFLOW_TARGET:\s*(.+)$", re.MULTILINE)
 _COUNT_LINE_RE = re.compile(
     r"^WORKFLOW_COUNTS:\s*executed=(\d+)\s+skipped=(\d+)\s+failed=(\d+)$", re.MULTILINE
 )
 _PYTEST_NODEID_PROPERTY = "workflow_loop_nodeid"
+_KNOWN_FILE_SUFFIXES = tuple(f".{ext}" for ext in SOURCE_CODE_EXTENSIONS)
 
 
 @dataclass(frozen=True, slots=True)
@@ -77,14 +79,24 @@ def _extract_case_targets(case: ET.Element) -> list[str]:
         if name:
             found.append(f"{file_attr}::{name}")
     if classname:
-        module_path = classname.replace(".", "/") + ".py"
-        found.append(module_path)
-        if name:
-            found.append(f"{classname}::{name}")
-            found.append(f"{module_path}::{name}")
+        found.extend(_targets_from_classname(classname, name))
     if name:
         found.append(name)
     return found
+
+
+def _targets_from_classname(classname: str, name: str) -> list[str]:
+    norm_cls = classname.replace("\\", "/")
+    targets = [norm_cls]
+    if name:
+        targets.append(f"{norm_cls}::{name}")
+    looks_like_file = "/" in norm_cls or norm_cls.lower().endswith(_KNOWN_FILE_SUFFIXES)
+    if not looks_like_file and "." in norm_cls:
+        slash_path = norm_cls.replace(".", "/")
+        targets.append(slash_path)
+        if name:
+            targets.append(f"{slash_path}::{name}")
+    return targets
 
 
 def parse_exit_code_target_report(xml_path: Path | None, stdout: str) -> ParsedTestReport:

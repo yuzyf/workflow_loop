@@ -9,9 +9,13 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from workflow_loop.core.errors import CheckReport, DiagnosticItem, DiagnosticSeverity
+from workflow_loop.core.project_rules import SOURCE_CODE_EXTENSIONS
 
 _SOURCE_PREFIXES = ("src/", "tests/")
-_SYMBOL_REF_RE = re.compile(r"`?((?:src|tests)/[A-Za-z0-9_./-]+\.py)::([A-Za-z_][A-Za-z0-9_.]*)`?")
+_SOURCE_EXT_PATTERN = "|".join(SOURCE_CODE_EXTENSIONS)
+_SYMBOL_REF_RE = re.compile(
+    rf"`?((?:src|lib|app|pkg|tests|test|autotests|include|cmd|internal)/[A-Za-z0-9_./-]+\.(?:{_SOURCE_EXT_PATTERN}))::([A-Za-z_][A-Za-z0-9_.]*)`?"
+)
 
 
 def build_python_symbol_index(project_root: Path) -> dict[str, set[str]]:
@@ -109,7 +113,8 @@ def _verify_symbol(
     items: list[DiagnosticItem],
 ) -> None:
     loc = f"{rel_doc}:{line_no}"
-    if not (root / rel_src).is_file():
+    src_file = root / rel_src
+    if not src_file.is_file():
         items.append(
             _sym_err(
                 "TECH_DOC_MISSING_CODE_REF",
@@ -119,7 +124,9 @@ def _verify_symbol(
             )
         )
         return
-    symbols = index.get(rel_src, set())
+    if not rel_src.endswith(".py"):
+        return
+    symbols = _resolve_python_file_symbols(src_file, rel_src, index)
     if symbol in symbols:
         return
     similar = suggest_similar_symbols(symbols, symbol.split(".")[-1])
@@ -132,6 +139,21 @@ def _verify_symbol(
             f"符号不存在：{rel_src}::{symbol}{hint}",
         )
     )
+
+
+def _resolve_python_file_symbols(
+    src_file: Path,
+    rel_src: str,
+    index: dict[str, set[str]],
+) -> set[str]:
+    if rel_src in index:
+        return index[rel_src]
+    try:
+        parsed = _extract_module_symbols(src_file.read_text(encoding="utf-8"))
+    except (OSError, SyntaxError, ValueError):
+        return set()
+    index[rel_src] = parsed
+    return parsed
 
 
 def _sym_err(code: str, location: str, expected: str, actual: str) -> DiagnosticItem:

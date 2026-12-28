@@ -16,6 +16,7 @@ from workflow_loop.core.atomic_io import (
     sha256_text,
 )
 from workflow_loop.core.ports import TreeDiff
+from workflow_loop.core.project_rules import TestPathPolicy, is_test_path, load_test_path_policy
 
 DEFAULT_IGNORED_DIRS = frozenset(
     {
@@ -147,15 +148,18 @@ def _walk_workspace_rel_paths(root: Path) -> list[str]:
 def scan_workspace_files(
     project_root: Path,
     exclude_prefixes: tuple[str, ...] = (),
+    *,
+    exclude_tests: bool = False,
 ) -> dict[str, str]:
     """Scan all tracked workspace files and return sorted `{rel_path: sha256}` map."""
     root = project_root.resolve()
     rel_paths = _list_git_rel_paths(root)
     if rel_paths is None:
         rel_paths = _walk_workspace_rel_paths(root)
+    test_policy = _resolve_test_exclusion(root, exclude_prefixes, exclude_tests)
     result: dict[str, str] = {}
     for rel in rel_paths:
-        if _is_ignored(rel, exclude_prefixes):
+        if _is_ignored(rel, exclude_prefixes, test_policy):
             continue
         file_path = root / rel
         if not file_path.is_file() or file_path.is_symlink():
@@ -164,9 +168,25 @@ def scan_workspace_files(
     return result
 
 
-def _is_ignored(rel_path: str, exclude_prefixes: tuple[str, ...]) -> bool:
+def _resolve_test_exclusion(
+    root: Path,
+    exclude_prefixes: tuple[str, ...],
+    exclude_tests: bool,
+) -> TestPathPolicy | None:
+    if exclude_tests or any(p.strip().strip("/") == "tests" for p in exclude_prefixes):
+        return load_test_path_policy(root)
+    return None
+
+
+def _is_ignored(
+    rel_path: str,
+    exclude_prefixes: tuple[str, ...],
+    test_policy: TestPathPolicy | None = None,
+) -> bool:
     parts = rel_path.split("/")
     if any(_is_ignored_segment(part) for part in parts):
+        return True
+    if test_policy is not None and is_test_path(rel_path, test_policy):
         return True
     return any(rel_path == p or rel_path.startswith(f"{p.rstrip('/')}/") for p in exclude_prefixes)
 
@@ -184,9 +204,13 @@ class InPlaceBaselineVcs:
         self,
         project_root: Path,
         exclude_prefixes: tuple[str, ...] = (),
+        *,
+        exclude_tests: bool = False,
     ) -> str:
         """Compute deterministic content digest across current project tree."""
-        return digest_file_map(scan_workspace_files(project_root, exclude_prefixes))
+        return digest_file_map(
+            scan_workspace_files(project_root, exclude_prefixes, exclude_tests=exclude_tests)
+        )
 
     def capture_baseline(self, project_root: Path, baseline_dir: Path) -> dict[str, str]:
         """Save immutable file manifest and raw byte backups into baseline_dir."""
@@ -221,8 +245,9 @@ class InPlaceBaselineVcs:
         base_files = {
             str(k): str(v) for k, v in cast(dict[str, object], manifest.get("files", {})).items()
         }
+        test_policy = _resolve_test_exclusion(root, exclude_prefixes, False)
         filtered_base = {
-            k: v for k, v in base_files.items() if not _is_ignored(k, exclude_prefixes)
+            k: v for k, v in base_files.items() if not _is_ignored(k, exclude_prefixes, test_policy)
         }
         current_files = scan_workspace_files(root, exclude_prefixes)
         added = tuple(sorted(set(current_files) - set(filtered_base)))

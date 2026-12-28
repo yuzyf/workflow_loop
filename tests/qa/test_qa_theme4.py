@@ -200,8 +200,16 @@ def test_t4_tc03_machine_diff_and_eight_gates(tmp_path: Path) -> None:
         state.hard_locked_paths,
     )
     assert lock_rep.passed and diff.added == ("src/new.py",)
-    assert run_quality_gates(tmp_path, _StubProc(), diff.code_digest).report.passed
-    assert not run_quality_gates(tmp_path, _StubProc("mypy"), diff.code_digest).report.passed
+    sample_gates = (
+        ("ruff_lint", ("uv", "run", "ruff", "check", ".")),
+        ("mypy_strict", ("uv", "run", "mypy", "--strict", "src/")),
+    )
+    assert run_quality_gates(
+        tmp_path, _StubProc(), diff.code_digest, gates=sample_gates
+    ).report.passed
+    assert not run_quality_gates(
+        tmp_path, _StubProc("mypy"), diff.code_digest, gates=sample_gates
+    ).report.passed
     (tmp_path / "spec").mkdir()
     (tmp_path / "spec/产品总说明.md").write_text("tamper\n", encoding="utf-8")
     _, bad_lock = collect_changes(

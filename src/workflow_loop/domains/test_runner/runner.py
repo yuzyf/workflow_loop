@@ -2,15 +2,34 @@
 
 from __future__ import annotations
 
+import os
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import cast
 
+import workflow_loop
 from workflow_loop.core.atomic_io import atomic_write_json, read_json_object
 from workflow_loop.core.errors import CheckReport, DiagnosticItem, DiagnosticSeverity
 from workflow_loop.core.ports import ProcessPort, ProcessResult
 from workflow_loop.domains.test_runner.adapters import ParsedTestReport, get_report_adapter
+
+_PYTEST_PLUGIN_MODULE = "workflow_loop.test_report"
+_PYTEST_JUNIT_FLAGS = frozenset({"--junitxml", "--junit-xml"})
+_GENERIC_JUNIT_FLAGS = frozenset(
+    {
+        "--junitxml",
+        "--junit-xml",
+        "--output-junit",
+        "--junitfile",
+        "--outputfile",
+        "--output-file",
+        "--xml",
+        "--report",
+    }
+)
+_JUNIT_FORMAT_SUFFIXES = (",junitxml", ",xunitxml", ",xml")
 
 
 @dataclass(frozen=True, slots=True)
@@ -91,12 +110,142 @@ def evaluate_five_criteria(
     return CheckReport(check_name=f"test_run:{tc_id}", items=tuple(items))
 
 
+def _registration_candidates(registered: str) -> tuple[str, ...]:
+    norm = registered.strip().replace("\\", "/")
+    if norm.endswith(".py"):
+        return (norm, norm[:-3])
+    if ".py::" in norm:
+        return (norm, norm.replace(".py::", "::", 1))
+    return (norm,)
+
+
 def _target_matched(registered: str, executed_targets: tuple[str, ...]) -> bool:
-    norm = registered.replace("\\", "/")
+    candidates = _registration_candidates(registered)
     for actual in executed_targets:
-        if actual == norm or actual.startswith(f"{norm}::") or actual.endswith(f"/{norm}"):
+        if any(
+            actual == cand or actual.startswith(f"{cand}::") or actual.endswith(f"/{cand}")
+            for cand in candidates
+        ):
             return True
     return False
+
+
+def _strip_junit_format_suffix(raw_value: str) -> str:
+    cleaned = raw_value.strip()
+    lowered = cleaned.lower()
+    for suffix in _JUNIT_FORMAT_SUFFIXES:
+        if lowered.endswith(suffix):
+            return cleaned[: -len(suffix)]
+    return cleaned
+
+
+def _extract_flag_xml_path(argv: Sequence[str], flags: frozenset[str]) -> str:
+    for idx, token in enumerate(argv):
+        if "=" in token:
+            flag, value = token.split("=", 1)
+            if flag.lower() in flags and value.strip():
+                return _strip_junit_format_suffix(value)
+            continue
+        if token.lower() in flags and idx + 1 < len(argv) and argv[idx + 1].strip():
+            return _strip_junit_format_suffix(argv[idx + 1])
+    return ""
+
+
+def _parse_short_o_xml_value(raw_value: str) -> str:
+    cleaned = raw_value.strip()
+    lowered = cleaned.lower()
+    if not (lowered.endswith(_JUNIT_FORMAT_SUFFIXES) or lowered.endswith(".xml")):
+        return ""
+    stripped = _strip_junit_format_suffix(cleaned)
+    return "" if not stripped or stripped == "-" else stripped
+
+
+def _short_o_candidate(argv: Sequence[str], idx: int) -> str:
+    token = argv[idx]
+    if token.lower().startswith("-o="):
+        return token.split("=", 1)[1]
+    if token.lower() == "-o" and idx + 1 < len(argv):
+        return argv[idx + 1]
+    return ""
+
+
+def _extract_short_o_xml_path(argv: Sequence[str]) -> str:
+    for idx in range(len(argv)):
+        parsed = _parse_short_o_xml_value(_short_o_candidate(argv, idx))
+        if parsed:
+            return parsed
+    return ""
+
+
+def _extract_any_xml_arg(argv: Sequence[str]) -> str:
+    for token in reversed(argv):
+        candidate = token.split("=", 1)[1] if "=" in token else token
+        stripped = _strip_junit_format_suffix(candidate)
+        if stripped.lower().endswith(".xml"):
+            return stripped
+    return ""
+
+
+def _resolve_xml_path(raw_path: str, base_dir: Path) -> Path:
+    candidate = Path(raw_path)
+    return candidate if candidate.is_absolute() else (base_dir / candidate).resolve()
+
+
+def _reset_xml_target(xml_path: Path) -> Path:
+    xml_path.parent.mkdir(parents=True, exist_ok=True)
+    if xml_path.exists():
+        xml_path.unlink()
+    return xml_path
+
+
+def _insert_before_separator(argv: list[str], extra: Sequence[str]) -> list[str]:
+    if "--" in argv:
+        idx = argv.index("--")
+        return [*argv[:idx], *extra, *argv[idx:]]
+    return [*argv, *extra]
+
+
+def _has_pytest_report_plugin(argv: Sequence[str]) -> bool:
+    return any(_PYTEST_PLUGIN_MODULE in token for token in argv)
+
+
+def _prepare_pytest_junit(
+    runs_dir: Path,
+    tc_id: str,
+    argv: list[str],
+    base_dir: Path,
+) -> tuple[list[str], Path]:
+    explicit = _extract_flag_xml_path(argv, _PYTEST_JUNIT_FLAGS)
+    xml_path = (
+        _resolve_xml_path(explicit, base_dir) if explicit else runs_dir / f"{tc_id}.junit.xml"
+    )
+    _reset_xml_target(xml_path)
+    additions: list[str] = []
+    if not explicit:
+        additions.append(f"--junitxml={xml_path}")
+    if not _has_pytest_report_plugin(argv):
+        additions.extend(["-p", _PYTEST_PLUGIN_MODULE])
+    final_argv = _insert_before_separator(argv, additions) if additions else argv
+    return final_argv, xml_path
+
+
+def _prepare_generic_junit(
+    runs_dir: Path,
+    tc_id: str,
+    argv: list[str],
+    base_dir: Path,
+) -> tuple[list[str], Path]:
+    default_xml = runs_dir / f"{tc_id}.junit.xml"
+    if any("{junit_xml}" in token for token in argv):
+        replaced = [token.replace("{junit_xml}", str(default_xml)) for token in argv]
+        return replaced, _reset_xml_target(default_xml)
+    raw = (
+        _extract_flag_xml_path(argv, _GENERIC_JUNIT_FLAGS)
+        or _extract_short_o_xml_path(argv)
+        or _extract_any_xml_arg(argv)
+    )
+    xml_path = _resolve_xml_path(raw, base_dir) if raw else default_xml
+    return argv, _reset_xml_target(xml_path)
 
 
 def _prepare_argv_and_xml(
@@ -104,16 +253,29 @@ def _prepare_argv_and_xml(
     tc_id: str,
     adapter_name: str,
     argv: tuple[str, ...],
+    *,
+    project_root: Path | None = None,
 ) -> tuple[list[str], Path | None]:
     final_argv = list(argv)
+    base_dir = project_root.resolve() if project_root is not None else runs_dir.resolve()
+    if adapter_name == "pytest_junit":
+        return _prepare_pytest_junit(runs_dir, tc_id, final_argv, base_dir)
+    if adapter_name == "junit_xml":
+        return _prepare_generic_junit(runs_dir, tc_id, final_argv, base_dir)
+    return final_argv, None
+
+
+def _build_env_overrides(adapter_name: str, xml_path: Path | None) -> dict[str, str] | None:
+    if adapter_name == "junit_xml" and xml_path is not None:
+        return {"WORKFLOW_LOOP_JUNIT_XML": str(xml_path)}
     if adapter_name != "pytest_junit":
-        return final_argv, None
-    xml_path = runs_dir / f"{tc_id}.junit.xml"
-    if xml_path.exists():
-        xml_path.unlink()
-    if not any(arg.startswith("--junitxml") for arg in final_argv):
-        final_argv.append(f"--junitxml={xml_path}")
-    return final_argv, xml_path
+        return None
+    pkg_parent = str(Path(workflow_loop.__file__).resolve().parent.parent)
+    existing = os.environ.get("PYTHONPATH", "")
+    parts = [p for p in existing.split(os.pathsep) if p]
+    if pkg_parent not in parts:
+        parts.append(pkg_parent)
+    return {"PYTHONPATH": os.pathsep.join(parts)}
 
 
 def _build_record(
@@ -165,8 +327,13 @@ def run_registered_test(
     """Execute one registered test via argv and invalidate stale pass on failure."""
     runs_dir = run_dir / "test_runs"
     runs_dir.mkdir(parents=True, exist_ok=True)
-    final_argv, xml_path = _prepare_argv_and_xml(runs_dir, tc_id, adapter_name, argv)
-    proc = process_port.run(final_argv, project_root, timeout_s=timeout_s)
+    final_argv, xml_path = _prepare_argv_and_xml(
+        runs_dir, tc_id, adapter_name, argv, project_root=project_root
+    )
+    env_overrides = _build_env_overrides(adapter_name, xml_path)
+    proc = process_port.run(
+        final_argv, project_root, timeout_s=timeout_s, env_overrides=env_overrides
+    )
     parsed = get_report_adapter(adapter_name)(xml_path, proc.stdout)
     record = _build_record(tc_id, proc, parsed, registered_targets, (code_digest, test_digest))
     ts = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%f")

@@ -218,7 +218,9 @@ def _apply_gate_side_effects(
         _mark_design_initialized(root)
         return state
     if gate == GateId.FINAL:
-        current_digest = vcs.compute_tree_digest(root, exclude_prefixes=("tests/", "spec/"))
+        current_digest = vcs.compute_tree_digest(
+            root, exclude_prefixes=("spec/",), exclude_tests=True
+        )
         closure = verify_full_closure(run_dir, current_digest)
         if not closure.passed:
             raise WorkflowError(
@@ -344,7 +346,7 @@ def _handle_record_accept(
     vcs: VcsPort,
 ) -> DispatchTicket:
     ac_id, res, quote = record_accept
-    prod_digest = vcs.compute_tree_digest(root, exclude_prefixes=("tests/", "spec/"))
+    prod_digest = vcs.compute_tree_digest(root, exclude_prefixes=("spec/",), exclude_tests=True)
     record_human_acceptance(run_dir, ac_id, res, quote, prod_digest)
     return DispatchTicket(
         action="wait_confirm" if res == "pass" else "handover",

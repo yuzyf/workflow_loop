@@ -135,6 +135,9 @@ def apply_upgrade(
     updated["design_initialized"] = preserved_design_init
     if isinstance(preserved_test_entry, dict):
         updated["test_entry"] = cast(dict[str, object], preserved_test_entry)
+    for key in ("quality_gates", "test_paths", "test_globs", "extra_code_extensions"):
+        if key in old_project and isinstance(old_project[key], list):
+            updated[key] = old_project[key]
     atomic_write_json(new_project_path, updated)
     if old_project.get("schema_version") != 2:
         _cleanup_legacy_static_dirs(root)

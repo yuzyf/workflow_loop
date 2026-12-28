@@ -84,6 +84,18 @@ class AcceptanceMode(StrEnum):
 
 
 @dataclass(frozen=True, slots=True)
+class QualityGateSpec:
+    """Single project-configured mechanical quality gate command."""
+
+    name: str
+    argv: tuple[str, ...]
+
+    def to_dict(self) -> dict[str, object]:
+        """Serialize quality gate entry to JSON-ready mapping."""
+        return {"name": self.name, "argv": list(self.argv)}
+
+
+@dataclass(frozen=True, slots=True)
 class ProjectConfig:
     """Parsed `.workflow_loop/project.json` configuration."""
 
@@ -94,10 +106,13 @@ class ProjectConfig:
     drawio_mcp_mode: str
     test_entry: dict[str, tuple[str, ...]]
     extra_code_extensions: tuple[str, ...] = ()
+    quality_gates: tuple[QualityGateSpec, ...] = ()
+    test_paths: tuple[str, ...] = ()
+    test_globs: tuple[str, ...] = ()
 
     def to_dict(self) -> dict[str, object]:
         """Serialize project configuration to JSON-ready mapping."""
-        return {
+        payload: dict[str, object] = {
             "schema_version": self.schema_version,
             "installed_version": self.installed_version,
             "design_initialized": self.design_initialized,
@@ -106,6 +121,13 @@ class ProjectConfig:
             "test_entry": {k: list(v) for k, v in self.test_entry.items()},
             "extra_code_extensions": list(self.extra_code_extensions),
         }
+        if self.quality_gates:
+            payload["quality_gates"] = [gate.to_dict() for gate in self.quality_gates]
+        if self.test_paths:
+            payload["test_paths"] = list(self.test_paths)
+        if self.test_globs:
+            payload["test_globs"] = list(self.test_globs)
+        return payload
 
 
 @dataclass(frozen=True, slots=True)

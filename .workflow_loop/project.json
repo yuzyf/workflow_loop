@@ -7,6 +7,84 @@
   ],
   "extra_code_extensions": [],
   "installed_version": "2.0.0",
+  "quality_gates": [
+    {
+      "argv": [
+        "uv",
+        "run",
+        "ruff",
+        "format",
+        "--check",
+        "."
+      ],
+      "name": "ruff_format"
+    },
+    {
+      "argv": [
+        "uv",
+        "run",
+        "ruff",
+        "check",
+        "."
+      ],
+      "name": "ruff_lint"
+    },
+    {
+      "argv": [
+        "uv",
+        "run",
+        "python",
+        "tests/arch/check_code_hygiene.py"
+      ],
+      "name": "code_hygiene"
+    },
+    {
+      "argv": [
+        "uv",
+        "run",
+        "mypy",
+        "--strict",
+        "src/"
+      ],
+      "name": "mypy_strict"
+    },
+    {
+      "argv": [
+        "uv",
+        "run",
+        "vulture",
+        "src",
+        "tests"
+      ],
+      "name": "vulture_dead_code"
+    },
+    {
+      "argv": [
+        "uv",
+        "run",
+        "lint-imports"
+      ],
+      "name": "import_linter"
+    },
+    {
+      "argv": [
+        "uv",
+        "run",
+        "python",
+        "tests/prompt_evals/prompt_lint.py"
+      ],
+      "name": "prompt_lint"
+    },
+    {
+      "argv": [
+        "uv",
+        "run",
+        "pytest",
+        "-q"
+      ],
+      "name": "pytest_unit"
+    }
+  ],
   "schema_version": 2,
   "test_entry": {
     "darwin": [

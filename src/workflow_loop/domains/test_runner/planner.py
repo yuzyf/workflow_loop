@@ -8,6 +8,7 @@ from typing import cast
 from workflow_loop.core.atomic_io import atomic_write_json, read_json_object
 from workflow_loop.core.errors import CheckReport, DiagnosticItem, DiagnosticSeverity
 from workflow_loop.core.models import AcceptanceMode
+from workflow_loop.core.project_rules import TestPathPolicy, is_test_path, load_test_path_policy
 from workflow_loop.core.schema_validator import load_builtin_schema, validate_json_schema
 
 
@@ -100,17 +101,29 @@ def write_back_test_entry(
 
 def verify_test_only_changes(
     changed_paths: tuple[str, ...],
-    allowed_test_prefixes: tuple[str, ...] = ("tests/",),
+    allowed_test_prefixes: tuple[str, ...] = (),
+    *,
+    project_root: Path | None = None,
+    policy: TestPathPolicy | None = None,
 ) -> CheckReport:
     """Reject any product source modification during independent QA test authoring."""
+    base_policy = (
+        policy
+        if policy is not None
+        else (load_test_path_policy(project_root) if project_root is not None else TestPathPolicy())
+    )
+    effective_policy = TestPathPolicy(
+        test_paths=(*base_policy.test_paths, *allowed_test_prefixes),
+        test_globs=base_policy.test_globs,
+    )
     items: list[DiagnosticItem] = []
     for path in changed_paths:
-        if not any(path.startswith(prefix) for prefix in allowed_test_prefixes):
+        if not is_test_path(path, effective_policy):
             items.append(
                 _plan_err(
                     "QA_MODIFIED_PRODUCT_CODE",
                     path,
-                    f"补测阶段仅允许修改测试目录 {list(allowed_test_prefixes)}",
+                    "补测阶段仅允许修改跨语言或项目配置的测试文件路径",
                     f"越权修改非测试文件：{path}",
                 )
             )

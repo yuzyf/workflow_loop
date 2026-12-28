@@ -6,8 +6,10 @@ import json
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+from workflow_loop.core.errors import WorkflowError
 from workflow_loop.core.models import RunStatus, SessionState, StrategyId
 from workflow_loop.core.path_guard import normalize_rel_path
+from workflow_loop.core.project_rules import is_test_path
 from workflow_loop.engine.session import inspect_status, load_active_session, save_session
 
 MAX_STOP_HOOK_REENTRY = 2
@@ -49,8 +51,11 @@ def handle_pre_tool_hook(
         return _allow_decision(host, "轻任务或停机态，默认放行")
     if not target_path.strip():
         return _allow_decision(host, "未携带写路径参数，放行")
-    norm = _safe_norm(target_path, project_root)
-    reason = _check_write_violation(state, norm)
+    try:
+        norm = _safe_norm(target_path, project_root)
+    except WorkflowError as exc:
+        return _deny_pre_tool(host, exc.message)
+    reason = _check_write_violation(state, norm, project_root)
     if not reason:
         return _allow_decision(host, "路径在当前阶段合法写范围内")
     return _deny_pre_tool(host, reason)
@@ -99,7 +104,7 @@ def _safe_norm(raw_path: str, project_root: Path) -> str:
     return normalize_rel_path(raw_path)
 
 
-def _check_write_violation(state: SessionState, rel_path: str) -> str:
+def _check_write_violation(state: SessionState, rel_path: str, project_root: Path) -> str:
     for pattern in state.hard_locked_paths:
         if pattern.endswith("*") and rel_path.startswith(pattern[:-1]):
             return f"禁止在 {state.current_node} 阶段修改硬锁文件：{rel_path}"
@@ -110,8 +115,8 @@ def _check_write_violation(state: SessionState, rel_path: str) -> str:
     is_qa_write = state.current_node == "test_run" and state.sub_phase == "dispatch_write_tests"
     if (
         is_qa_write
-        and not rel_path.startswith("tests/")
         and not rel_path.startswith(".workflow_loop/runs/")
+        and not is_test_path(rel_path, project_root=project_root)
     ):
         return f"独立 QA 补测阶段严禁修改产品业务代码：{rel_path}"
     return ""

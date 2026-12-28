@@ -11,16 +11,7 @@ from workflow_loop.core.errors import CheckReport, DiagnosticItem, DiagnosticSev
 from workflow_loop.core.ports import ProcessPort, TreeDiff, VcsPort
 from workflow_loop.core.schema_validator import load_builtin_schema, validate_json_schema
 
-DEFAULT_QUALITY_GATES: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("ruff_format", ("uv", "run", "ruff", "format", "--check", ".")),
-    ("ruff_lint", ("uv", "run", "ruff", "check", ".")),
-    ("code_hygiene", ("uv", "run", "python", "tests/arch/check_code_hygiene.py")),
-    ("mypy_strict", ("uv", "run", "mypy", "--strict", "src/")),
-    ("vulture_dead_code", ("uv", "run", "vulture", "src", "tests")),
-    ("import_linter", ("uv", "run", "lint-imports")),
-    ("prompt_lint", ("uv", "run", "python", "tests/prompt_evals/prompt_lint.py")),
-    ("pytest_unit", ("uv", "run", "pytest", "-q")),
-)
+DEFAULT_QUALITY_GATES: tuple[tuple[str, tuple[str, ...]], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

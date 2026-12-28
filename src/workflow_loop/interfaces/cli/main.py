@@ -14,10 +14,6 @@ from workflow_loop.adapters.process_ctl import SubprocessRunner
 from workflow_loop.adapters.vcs import InPlaceBaselineVcs
 from workflow_loop.core.errors import WorkflowError
 from workflow_loop.core.models import GateId, StrategyId
-from workflow_loop.domains.spec_checker.link_checker import (
-    apply_spec_anchor_repairs,
-    plan_spec_anchor_repairs,
-)
 from workflow_loop.engine.intent import RouteOptions, route_confirmed_strategy, route_utterance
 from workflow_loop.engine.invalidation import apply_return, preview_return
 from workflow_loop.engine.light_task import (
@@ -31,18 +27,7 @@ from workflow_loop.engine.spike_flow import dispatch_spike_task, rerun_historica
 from workflow_loop.engine.state_machine import advance_next, confirm_gate, start_run
 from workflow_loop.interfaces.cli.formatters import format_json_response, format_plain_payload
 from workflow_loop.interfaces.cli.hook_cmd import handle_pre_tool_hook, handle_stop_hook
-from workflow_loop.interfaces.installer.doctor import (
-    configure_test_entry,
-    dispatch_uninstall_action,
-    run_environment_doctor,
-)
-from workflow_loop.interfaces.installer.install import apply_install, plan_install
-from workflow_loop.interfaces.installer.upgrade import (
-    apply_migrate_spec,
-    apply_upgrade,
-    check_upgrade,
-    plan_migrate_spec,
-)
+from workflow_loop.interfaces.installer.doctor import dispatch_maintain_action
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -134,7 +119,9 @@ def _register_lifecycle_subcommands(
 
 
 def _register_maintain_and_hook(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    p_maint = sub.add_parser("maintain", help="体检、安装、升级、迁文档、修锚点、设测试入口与卸载")
+    p_maint = sub.add_parser(
+        "maintain", help="体检、安装、升级、迁文档、修锚点、设测试/门禁入口、查规范与卸载"
+    )
     p_maint.add_argument(
         "action",
         choices=[
@@ -145,6 +132,8 @@ def _register_maintain_and_hook(sub: argparse._SubParsersAction[argparse.Argumen
             "uninstall",
             "repair-links",
             "set-test-entry",
+            "set-quality-gates",
+            "show-standard",
         ],
     )
     p_maint.add_argument("--check", action="store_true")
@@ -156,6 +145,11 @@ def _register_maintain_and_hook(sub: argparse._SubParsersAction[argparse.Argumen
     p_maint.add_argument("--confirm", action="store_true")
     p_maint.add_argument("--host", action="append", default=[])
     p_maint.add_argument("--platform", default="")
+    p_maint.add_argument("--name", default=None)
+    p_maint.add_argument("--gates-json", default=None)
+    p_maint.add_argument("--clear", action="store_true")
+    p_maint.add_argument("--replace", action="store_true")
+    p_maint.add_argument("--remove", default=None)
     p_maint.add_argument("--json", action="store_true", dest="as_json")
 
     p_hook = sub.add_parser("_hook", help="编辑器原生 PreToolUse / Stop 物理墙回调")
@@ -304,42 +298,8 @@ def _run_lifecycle_command(root: Path, cmd: str, args: argparse.Namespace) -> di
 def _run_maintain(root: Path, args: argparse.Namespace) -> tuple[int, str]:
     action = str(args.action)
     hosts = tuple(str(h) for h in cast(list[object], args.host)) or None
-    payload = _dispatch_maintain_action(root, action, hosts, args)
+    payload = dispatch_maintain_action(root, action, hosts, args, _extract_remainder_argv(args))
     return 0, _emit(payload, bool(getattr(args, "as_json", False)), f"maintain {action}")
-
-
-def _dispatch_maintain_action(
-    root: Path,
-    action: str,
-    hosts: tuple[str, ...] | None,
-    args: argparse.Namespace,
-) -> dict[str, object]:
-    os_rt = LocalOsRuntime()
-    if action == "doctor":
-        return run_environment_doctor(root, os_rt, hosts)
-    if action == "install":
-        apply_mcp = bool(args.apply_mcp)
-        plan = plan_install(root, os_rt, host_ids=hosts, apply_mcp_patches=apply_mcp)
-        if bool(args.confirm):
-            return {
-                "installed": True,
-                "self_check": apply_install(root, plan, apply_mcp_patches=apply_mcp).to_dict(),
-            }
-        return plan.to_dict()
-    if action == "update":
-        if bool(args.check) or not bool(args.confirm):
-            return check_upgrade(root).to_dict()
-        return apply_upgrade(root, os_rt, host_ids=hosts).to_dict()
-    if action == "migrate-spec":
-        return (apply_migrate_spec(root) if bool(args.apply) else plan_migrate_spec(root)).to_dict()
-    if action == "repair-links":
-        h = str(args.apply_hash)
-        return apply_spec_anchor_repairs(root, h) if h else plan_spec_anchor_repairs(root)
-    if action == "set-test-entry":
-        return configure_test_entry(root, os_rt, str(args.platform), _extract_remainder_argv(args))
-    return dispatch_uninstall_action(
-        root, os_rt, global_scope=bool(args.global_scope), confirmed=bool(args.confirm)
-    )
 
 
 def _extract_remainder_argv(args: argparse.Namespace) -> tuple[str, ...]:

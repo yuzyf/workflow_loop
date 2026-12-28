@@ -280,12 +280,12 @@ def _check_version_and_project_json(root: Path, items: list[DiagnosticItem]) -> 
 def _check_prompts_loadable(items: list[DiagnosticItem]) -> None:
     try:
         manifest = load_manifest()
-        if len(manifest.standard_files) < 4 or len(manifest.roles) < 11:
+        if len(manifest.standard_files) < 5 or len(manifest.roles) < 11:
             items.append(
                 _self_check_error(
                     "SELF_CHECK_PROMPTS_INCOMPLETE",
                     "prompts/manifest.json",
-                    "4 份内置标准规范与 11 份角色模板",
+                    "5 份内置标准规范与 11 份角色模板",
                     f"standards={len(manifest.standard_files)}, roles={len(manifest.roles)}",
                 )
             )

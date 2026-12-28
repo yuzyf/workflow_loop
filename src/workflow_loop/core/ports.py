@@ -83,6 +83,8 @@ class VcsPort(Protocol):
         self,
         project_root: Path,
         exclude_prefixes: tuple[str, ...] = (),
+        *,
+        exclude_tests: bool = False,
     ) -> str:
         """Compute deterministic content digest across project files."""
         ...

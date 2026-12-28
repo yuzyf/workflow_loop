@@ -12,6 +12,7 @@ from typing import cast
 
 from workflow_loop.core.atomic_io import sha256_text
 from workflow_loop.core.errors import WorkflowError
+from workflow_loop.core.project_rules import ROLE_STATIC_STANDARDS
 
 _PLACEHOLDER_RE = re.compile(r"\{\{\s*([a-zA-Z0-9_]+)\s*\}\}")
 
@@ -167,7 +168,7 @@ def load_manifest() -> PromptManifest:
 
 
 def load_standard_doc(standard_key: str) -> str:
-    """Read one of the four built-in standard documents by logical key."""
+    """Read one of the five built-in standard documents by logical key."""
     manifest = load_manifest()
     rel_path = manifest.standard_files.get(standard_key)
     if rel_path is None:
@@ -175,6 +176,19 @@ def load_standard_doc(standard_key: str) -> str:
             "STANDARD_NOT_FOUND",
             f"未找到内置标准规范：{standard_key}",
             f"可用规范：{', '.join(sorted(manifest.standard_files))}",
+        )
+    return read_prompt_resource(rel_path)
+
+
+def load_host_template(host_key: str) -> str:
+    """Read one of the built-in host templates (such as `generic_subagent`) by key."""
+    manifest = load_manifest()
+    rel_path = manifest.host_files.get(host_key)
+    if rel_path is None:
+        raise WorkflowError(
+            "HOST_TEMPLATE_NOT_FOUND",
+            f"未找到内置宿主模板：{host_key}",
+            f"可用模板：{', '.join(sorted(manifest.host_files))}",
         )
     return read_prompt_resource(rel_path)
 
@@ -200,7 +214,10 @@ def render_work_order(
         )
     includes = [str(inc) for inc in cast(list[object], meta.get("includes", []))]
     sections = [read_prompt_resource(inc).strip() for inc in includes]
-    for std_key in extra_standards:
+    effective_standards = tuple(
+        dict.fromkeys(extra_standards or ROLE_STATIC_STANDARDS.get(prompt_id, ()))
+    )
+    for std_key in effective_standards:
         sections.append(load_standard_doc(std_key).strip())
     rendered_body = _PLACEHOLDER_RE.sub(lambda m: variables.get(m.group(1), m.group(0)), body)
     leftover = _PLACEHOLDER_RE.findall(rendered_body)

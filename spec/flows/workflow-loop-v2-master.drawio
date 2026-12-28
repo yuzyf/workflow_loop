@@ -780,7 +780,7 @@
         <mxCell id="seq04_alt" value="alt" style="shape=umlFrame;whiteSpace=wrap;html=1;pointerEvents=0;recursiveResize=0;container=1;collapsible=0;fontStyle=1;fontSize=13;width=50;height=22;fillColor=#F2F4F7;strokeColor=#B8C0CC;fontColor=#1B1F24;" vertex="1" parent="1">
           <mxGeometry x="42" y="998" width="1839.2" height="435" as="geometry" />
         </mxCell>
-        <mxCell id="seq04_alt_condition" value="[8 项自动门禁全部绿灯（自动采集真实 diff 并盖代码指纹）]" style="text;html=1;align=left;verticalAlign=middle;fontSize=13;fontColor=#1B1F24;" vertex="1" parent="seq04_alt">
+        <mxCell id="seq04_alt_condition" value="[项目已配置质量门禁全绿（自动采集真实 diff 并盖跨语言产品代码指纹）]" style="text;html=1;align=left;verticalAlign=middle;fontSize=13;fontColor=#1B1F24;" vertex="1" parent="seq04_alt">
           <mxGeometry x="58" width="351.64" height="22" as="geometry" />
         </mxCell>
         <mxCell id="seq04_alt_else" style="line;strokeWidth=1;dashed=1;fillColor=none;html=1;strokeColor=#B8C0CC;container=1;collapsible=0;" vertex="1" parent="seq04_alt">
@@ -799,7 +799,7 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="seq04_msg2" value="2. 拍文件夹快照→拼装派活单（自动注入 4 份规范：通用代码/Python/提示词/直白写作）" style="html=1;verticalAlign=bottom;spacingBottom=2;edgeStyle=sequenceEdgeStyle;libavoidRouting=0;curved=0;rounded=0;endArrow=block;endFill=1;endSize=8;strokeColor=#5A626E;fontColor=#1B1F24;fontSize=13;labelBackgroundColor=none;dashed=1;" edge="1" parent="1" source="seq04_P" target="seq04_M">
+        <mxCell id="seq04_msg2" value="2. 拍文件夹快照→拼装派活单（按语言/角色/切片动态注入 5 份内置规范，非 Python 仓不注 Python 专项）" style="html=1;verticalAlign=bottom;spacingBottom=2;edgeStyle=sequenceEdgeStyle;libavoidRouting=0;curved=0;rounded=0;endArrow=block;endFill=1;endSize=8;strokeColor=#5A626E;fontColor=#1B1F24;fontSize=13;labelBackgroundColor=none;dashed=1;" edge="1" parent="1" source="seq04_P" target="seq04_M">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="1169.44" y="195" />
@@ -861,14 +861,14 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="seq04_msg10" value="10. 主 Agent 跑 workflow next --json 让程序先验货并跑 8 项自动门禁" style="html=1;verticalAlign=bottom;spacingBottom=2;edgeStyle=sequenceEdgeStyle;libavoidRouting=0;curved=0;rounded=0;endArrow=block;endFill=1;endSize=8;strokeColor=#5A626E;fontColor=#1B1F24;fontSize=13;labelBackgroundColor=none;" edge="1" parent="1" source="seq04_M" target="seq04_P">
+        <mxCell id="seq04_msg10" value="10. 主 Agent 跑 workflow next --json 让程序先验货并跑项目显式配置的质量门禁" style="html=1;verticalAlign=bottom;spacingBottom=2;edgeStyle=sequenceEdgeStyle;libavoidRouting=0;curved=0;rounded=0;endArrow=block;endFill=1;endSize=8;strokeColor=#5A626E;fontColor=#1B1F24;fontSize=13;labelBackgroundColor=none;" edge="1" parent="1" source="seq04_M" target="seq04_P">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="1169.44" y="729" />
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="seq04_note_4" value="第三关 · Python 程序跑 8 项硬指标自动门禁（0 Token，有一项不过直接打回）" style="shape=note;size=10;whiteSpace=wrap;html=1;align=left;spacingLeft=6;fontSize=13;fillColor=#FFF9DB;strokeColor=#E9D58A;fontColor=#1B1F24;container=1;collapsible=0;" vertex="1" parent="1">
+        <mxCell id="seq04_note_4" value="第三关 · Python 程序按 project.json 显式 quality_gates 跑自动门禁（本仓 8 项，非 Python 仓不回落）" style="shape=note;size=10;whiteSpace=wrap;html=1;align=left;spacingLeft=6;fontSize=13;fillColor=#FFF9DB;strokeColor=#E9D58A;fontColor=#1B1F24;container=1;collapsible=0;" vertex="1" parent="1">
           <mxGeometry x="1065.43" y="795" width="727.77" height="31" as="geometry" />
         </mxCell>
         <mxCell id="seq04_msg11" value="11. 查硬锁0改动 → ruff格式与复杂度≤10 → 单函数≤50行/嵌套≤3层/单文件≤400行 → 跨文件≥12行重复扫描" style="html=1;verticalAlign=bottom;spacingBottom=2;edgeStyle=sequenceEdgeStyle;libavoidRouting=0;curved=0;rounded=0;endArrow=block;endFill=1;endSize=8;strokeColor=#5A626E;fontColor=#1B1F24;fontSize=13;labelBackgroundColor=none;dashed=1;align=left;spacingLeft=4;" edge="1" parent="1" source="seq04_P" target="seq04_P">
@@ -879,7 +879,7 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="seq04_msg12" value="12. 跑 mypy严格类型 → vulture死代码 → 5层单向依赖lint-imports → prompt_lint提示词门禁 → pytest单测" style="html=1;verticalAlign=bottom;spacingBottom=2;edgeStyle=sequenceEdgeStyle;libavoidRouting=0;curved=0;rounded=0;endArrow=block;endFill=1;endSize=8;strokeColor=#5A626E;fontColor=#1B1F24;fontSize=13;labelBackgroundColor=none;dashed=1;align=left;spacingLeft=4;" edge="1" parent="1" source="seq04_P" target="seq04_P">
+        <mxCell id="seq04_msg12" value="12. 本仓显式门禁：ruff/卫生 → mypy → vulture → lint-imports → prompt_lint → pytest（缺环境转 A 类停机）" style="html=1;verticalAlign=bottom;spacingBottom=2;edgeStyle=sequenceEdgeStyle;libavoidRouting=0;curved=0;rounded=0;endArrow=block;endFill=1;endSize=8;strokeColor=#5A626E;fontColor=#1B1F24;fontSize=13;labelBackgroundColor=none;dashed=1;align=left;spacingLeft=4;" edge="1" parent="1" source="seq04_P" target="seq04_P">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="1793.2" y="924" />
@@ -894,7 +894,7 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="seq04_msg14" value="14. 简报 1 句：8 项自动门禁全绿，正叫 100% 只读⑤代码审查员体检真实改动" style="html=1;verticalAlign=bottom;spacingBottom=2;edgeStyle=sequenceEdgeStyle;libavoidRouting=0;curved=0;rounded=0;endArrow=block;endFill=1;endSize=8;strokeColor=#5A626E;fontColor=#1B1F24;fontSize=13;labelBackgroundColor=none;" edge="1" parent="1" source="seq04_M" target="seq04_U">
+        <mxCell id="seq04_msg14" value="14. 简报 1 句：项目质量门禁全绿，正叫 100% 只读⑤代码审查员体检真实改动" style="html=1;verticalAlign=bottom;spacingBottom=2;edgeStyle=sequenceEdgeStyle;libavoidRouting=0;curved=0;rounded=0;endArrow=block;endFill=1;endSize=8;strokeColor=#5A626E;fontColor=#1B1F24;fontSize=13;labelBackgroundColor=none;" edge="1" parent="1" source="seq04_M" target="seq04_U">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="337.84" y="1096" />
@@ -2067,7 +2067,7 @@
         <mxCell id="p03_r0_c0_b" value="&lt;b&gt;记下“复用已有代码”直接去审查和测试&lt;/b&gt;&lt;br&gt;绝不逼 AI 乱加空格凑改动，但审查和测试照样跑" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DCFCE7;strokeColor=#16A34A;strokeWidth=1.5;fontColor=#14532D;fontSize=10;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;" vertex="1" parent="1">
           <mxGeometry x="364" y="288" width="290" height="94" as="geometry" />
         </mxCell>
-        <mxCell id="p03_r0_c1" value="&lt;b&gt;2. 写前3步：先查复用 + 双方案比选 + 文件预算&lt;/b&gt;&lt;br&gt;自动注入4份规范；先搜仓列现有复用清单(禁造平行轮子和乱改名)&lt;br&gt;核心模块比2套接口选最简，列改/增/删预算(默认新增0文件)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=16;fillColor=#F3E8FF;strokeColor=#7C3AED;strokeWidth=1.5;fontColor=#1E1B4B;fontSize=10;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;" vertex="1" parent="1">
+        <mxCell id="p03_r0_c1" value="&lt;b&gt;2. 写前3步：先查复用 + 双方案比选 + 文件预算&lt;/b&gt;&lt;br&gt;按语言/角色/切片动态注入5份内置规范；先搜仓列复用清单(禁平行轮子/乱改名)&lt;br&gt;核心模块比2套接口选最简，列改/增/删预算(默认新增0文件)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=16;fillColor=#F3E8FF;strokeColor=#7C3AED;strokeWidth=1.5;fontColor=#1E1B4B;fontSize=10;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;" vertex="1" parent="1">
           <mxGeometry x="692" y="140" width="290" height="104" as="geometry" />
         </mxCell>
         <mxCell id="p03_r0_c2" value="&lt;b&gt;3. 守死 6 条反坏代码红线写这一小块&lt;/b&gt;&lt;br&gt;三次法则禁多布尔开关错复用 · 入口解析一次内部禁判空&lt;br&gt;纯查绝不改盘 · 5层单向依赖 · 删废话注释 · 微调记入待同步" style="rounded=1;whiteSpace=wrap;html=1;arcSize=16;fillColor=#F3E8FF;strokeColor=#7C3AED;strokeWidth=1.5;fontColor=#1E1B4B;fontSize=10;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;" vertex="1" parent="1">
@@ -2103,7 +2103,7 @@
         <mxCell id="p03_r1_c1_b" value="&lt;b&gt;直接红牌拦住并还原违规文件&lt;/b&gt;&lt;br&gt;要改产品规则必须退回上游经你同意" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEE2E2;strokeColor=#DC2626;strokeWidth=1.5;fontColor=#7F1D1D;fontSize=10;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;" vertex="1" parent="1">
           <mxGeometry x="692" y="574" width="290" height="94" as="geometry" />
         </mxCell>
-        <mxCell id="p03_r1_c2" value="&lt;b&gt;3. 跑 8 项自动质量门禁（全绿才放行）&lt;/b&gt;&lt;br&gt;ruff格式与复杂度≤10 · 函数≤50行/嵌套≤3层/文件≤400行 · 跨文件≥12行重复扫描&lt;br&gt;mypy严格类型 · vulture死代码 · 5层依赖 · prompt_lint · pytest" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DBEAFE;strokeColor=#2563EB;strokeWidth=1.4;fontColor=#0F172A;fontSize=10;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;" vertex="1" parent="1">
+        <mxCell id="p03_r1_c2" value="&lt;b&gt;3. 跑项目显式质量门禁（本仓 8 项，非 Python 仓不回落）&lt;/b&gt;&lt;br&gt;从 project.json 的 quality_gates 读取（maintain set-quality-gates 配置）&lt;br&gt;本仓：ruff · 卫生/重复 · mypy · vulture · 5层依赖 · prompt_lint · pytest" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DBEAFE;strokeColor=#2563EB;strokeWidth=1.4;fontColor=#0F172A;fontSize=10;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;" vertex="1" parent="1">
           <mxGeometry x="1020" y="426" width="290" height="104" as="geometry" />
         </mxCell>
         <mxCell id="p03_r1_c2_b" value="&lt;b&gt;一次把所有错误报全，进第 9 页返修&lt;/b&gt;&lt;br&gt;绝不报 1 个错就停，互相依赖的标“未检查”" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEE2E2;strokeColor=#DC2626;strokeWidth=1.5;fontColor=#7F1D1D;fontSize=10;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;" vertex="1" parent="1">
@@ -2154,7 +2154,7 @@
         <mxCell id="p03_r3_c1" value="&lt;b&gt;2. 🛑第 3 次停下：请你确认测试方案&lt;/b&gt;&lt;br&gt;程序先查所有自动测试标准都被方案覆盖到了&lt;br&gt;你点头盖章：confirm --gate test_plan(自动存好全量测试入口)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFEDD5;strokeColor=#EA580C;strokeWidth=1.8;fontColor=#7C2D12;fontSize=10;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;" vertex="1" parent="1">
           <mxGeometry x="692" y="998" width="290" height="104" as="geometry" />
         </mxCell>
-        <mxCell id="p03_r3_c2" value="&lt;b&gt;3. 独立测试员补写测试（只许写测试目录）&lt;/b&gt;&lt;br&gt;严禁修改产品业务代码！&lt;br&gt;补完后程序核对：非测试的产品代码 1 个字都没变" style="rounded=1;whiteSpace=wrap;html=1;arcSize=16;fillColor=#F3E8FF;strokeColor=#7C3AED;strokeWidth=1.5;fontColor=#1E1B4B;fontSize=10;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;" vertex="1" parent="1">
+        <mxCell id="p03_r3_c2" value="&lt;b&gt;3. 独立测试员补写测试（仅限跨语言/自定义测试路径）&lt;/b&gt;&lt;br&gt;严禁修改产品业务代码（支持 tests/test/__tests__/autotests 与 project.json 配置）&lt;br&gt;补完后程序核对：非测试的产品代码 1 个字都没变且产品指纹零漂移" style="rounded=1;whiteSpace=wrap;html=1;arcSize=16;fillColor=#F3E8FF;strokeColor=#7C3AED;strokeWidth=1.5;fontColor=#1E1B4B;fontSize=10;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;" vertex="1" parent="1">
           <mxGeometry x="1020" y="998" width="290" height="104" as="geometry" />
         </mxCell>
         <mxCell id="p03_r3_c2_b" value="&lt;b&gt;当场拦住：测试员不许改业务代码&lt;/b&gt;&lt;br&gt;如果业务代码缺测试接口，按缺陷打回让写码员改" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEE2E2;strokeColor=#DC2626;strokeWidth=1.5;fontColor=#7F1D1D;fontSize=10;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;" vertex="1" parent="1">
@@ -2420,7 +2420,7 @@
         <mxCell id="p04_r3_c3" value="&lt;b&gt;4. 先列全量改动清单，你一次同意再安装&lt;/b&gt;&lt;br&gt;列清全局命令、项目规则、编辑器防偷懒拦截规则和可选 drawio 配置&lt;br&gt;装完跑 4 项自检，任何一步失败按记录完整恢复原样" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFEDD5;strokeColor=#EA580C;strokeWidth=1.8;fontColor=#7C2D12;fontSize=10;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;" vertex="1" parent="1">
           <mxGeometry x="1348" y="998" width="290" height="104" as="geometry" />
         </mxCell>
-        <mxCell id="p04_r3_c4" value="&lt;b&gt;5. 拆分旧单体架构文档 &amp;amp; 安全独立卸载&lt;/b&gt;&lt;br&gt;maintain migrate-spec 把旧大文档拆成模块化技术文档（原文档只读留着）&lt;br&gt;项目卸载和全局卸载分开，只删工具自己写的内容，不碰你的代码和自有PATH" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DCFCE7;strokeColor=#16A34A;strokeWidth=1.5;fontColor=#14532D;fontSize=10;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;" vertex="1" parent="1">
+        <mxCell id="p04_r3_c4" value="&lt;b&gt;5. 设门禁/查规范、拆旧文档 &amp;amp; 安全独立卸载&lt;/b&gt;&lt;br&gt;maintain set-quality-gates/show-standard/migrate-spec 配门禁查 5 份规范与拆旧文档&lt;br&gt;项目卸载和全局卸载分开，只删工具自己写的内容，不碰你的代码和自有PATH" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DCFCE7;strokeColor=#16A34A;strokeWidth=1.5;fontColor=#14532D;fontSize=10;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=6;" vertex="1" parent="1">
           <mxGeometry x="1676" y="998" width="290" height="104" as="geometry" />
         </mxCell>
         <mxCell id="p04_esn0" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563EB;strokeWidth=1.6;fontSize=9;fontColor=#1E40AF;" edge="1" parent="1" source="p04_s0" target="p04_sn0">

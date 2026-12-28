@@ -6,10 +6,14 @@ import re
 from pathlib import Path
 
 from workflow_loop.core.errors import CheckReport, DiagnosticItem, DiagnosticSeverity
+from workflow_loop.core.project_rules import SOURCE_CODE_EXTENSIONS
 from workflow_loop.domains.spec_checker.symbol_checker import check_tech_symbol_references
 
 _FUTURE_PHRASES = ("待实现", "待实施", "计划实现", "计划中", "拟采用", "待验证")
-_SRC_REF_RE = re.compile(r"`((?:src|tests)/[A-Za-z0-9_./-]+\.py)`")
+_SOURCE_EXT_PATTERN = "|".join(SOURCE_CODE_EXTENSIONS)
+_SRC_REF_RE = re.compile(
+    rf"`((?:src|lib|app|pkg|tests|test|autotests|include|cmd|internal)/[A-Za-z0-9_./-]+\.(?:{_SOURCE_EXT_PATTERN}))`"
+)
 
 
 def check_tech_sync_fidelity(

@@ -19,9 +19,13 @@ from workflow_loop.core.models import (
     SessionState,
 )
 from workflow_loop.core.ports import ProcessPort, VcsPort
+from workflow_loop.core.project_rules import (
+    describe_test_dirs,
+    load_quality_gates,
+    resolve_role_standards,
+)
 from workflow_loop.domains.ledger.artifacts import verify_ticketed_json_artifact
 from workflow_loop.domains.ledger.impl_gate import (
-    DEFAULT_QUALITY_GATES,
     collect_changes,
     run_quality_gates,
     save_slice_checkpoint,
@@ -111,7 +115,9 @@ def _step_impl_slice(
                 "plan_output_path": plan_rel,
             },
             expected_output_path=plan_rel,
-            extra_standards=("code_general", "code_python"),
+            extra_standards=resolve_role_standards(
+                "role.implementer.build", root, slice_files=slice_files
+            ),
             retry_error_log=f".workflow_loop/runs/{state.run_id}/errors/impl_plan.log",
         )
         _, ticket = issue_subagent_work_order(root, state, req, vcs)
@@ -145,23 +151,24 @@ def _step_quality_gates(
     _, lock_rep = collect_changes(
         root, base_dir, run_dir / "changes.json", vcs, state.hard_locked_paths
     )
-    prod_digest = vcs.compute_tree_digest(root, exclude_prefixes=("tests/", "spec/"))
+    prod_digest = vcs.compute_tree_digest(root, exclude_prefixes=("spec/",), exclude_tests=True)
     if not lock_rep.passed:
         return trigger_bounded_repair(
             root, run_dir, state, vcs, FailureClass.RULE_C, str(lock_rep.to_dict()), prod_digest
         )
-    gates = _resolve_quality_gates(root)
+    gates = tuple((gate.name, gate.argv) for gate in load_quality_gates(root))
     outcome = run_quality_gates(root, process_port, prod_digest, gates=gates)
     if not outcome.report.passed:
         cls = classify_failure(outcome.raw_output)
         return trigger_bounded_repair(
             root, run_dir, state, vcs, cls, outcome.raw_output, prod_digest
         )
-    prod_digest = vcs.compute_tree_digest(root, exclude_prefixes=("tests/", "spec/"))
+    prod_digest = vcs.compute_tree_digest(root, exclude_prefixes=("spec/",), exclude_tests=True)
     changes_data = read_json_object(run_dir / "changes.json")
     changes_data["code_digest"] = prod_digest
     atomic_write_json(run_dir / "changes.json", changes_data)
     updated = replace(state, sub_phase="verify_review", code_digest=prod_digest, active_ticket=None)
+    relevant_files = _collect_relevant_slice_files(run_dir, state.current_slice_id)
     req = WorkOrderRequest(
         prompt_id="role.reviewer.audit",
         role=RoleId.REVIEWER,
@@ -174,7 +181,9 @@ def _step_quality_gates(
             "output_path": f".workflow_loop/runs/{state.run_id}/review.json",
         },
         expected_output_path=f".workflow_loop/runs/{state.run_id}/review.json",
-        extra_standards=("code_general", "code_python"),
+        extra_standards=resolve_role_standards(
+            "role.reviewer.audit", root, slice_files=relevant_files
+        ),
     )
     _, ticket = issue_subagent_work_order(root, updated, req, vcs)
     return ticket
@@ -217,7 +226,7 @@ def _step_verify_review(
         variables={
             "ac_path": f".workflow_loop/runs/{moved.run_id}/acceptance.json",
             "changes_path": f".workflow_loop/runs/{moved.run_id}/changes.json",
-            "existing_tests_dir": "tests/",
+            "existing_tests_dir": describe_test_dirs(root),
             "output_path": out_rel,
         },
         expected_output_path=out_rel,
@@ -288,6 +297,8 @@ def _dispatch_repair_order(
     defect_summary: str,
     log_rel: str,
 ) -> DispatchTicket:
+    run_dir = root / ".workflow_loop/runs" / state.run_id
+    relevant_files = _collect_relevant_slice_files(run_dir, state.current_slice_id)
     out_rel = f".workflow_loop/runs/{state.run_id}/repair_report.json"
     req = WorkOrderRequest(
         prompt_id="role.implementer.repair",
@@ -300,30 +311,28 @@ def _dispatch_repair_order(
             "output_path": out_rel,
         },
         expected_output_path=out_rel,
-        extra_standards=("code_general", "code_python"),
+        extra_standards=resolve_role_standards(
+            "role.implementer.repair", root, slice_files=relevant_files
+        ),
     )
     _, ticket = issue_subagent_work_order(root, state, req, vcs)
     return replace(ticket, error_log_path=log_rel)
 
 
-def _resolve_quality_gates(root: Path) -> tuple[tuple[str, tuple[str, ...]], ...]:
-    proj_path = root / ".workflow_loop/project.json"
-    if not proj_path.is_file():
-        return DEFAULT_QUALITY_GATES
-    raw = read_json_object(proj_path).get("quality_gates")
-    if not isinstance(raw, list):
-        return DEFAULT_QUALITY_GATES
-    return _parse_custom_gates(raw)
-
-
-def _parse_custom_gates(raw: list[object]) -> tuple[tuple[str, tuple[str, ...]], ...]:
-    parsed: list[tuple[str, tuple[str, ...]]] = []
-    for item in raw:
-        if not isinstance(item, dict) or not item.get("name") or not item.get("argv"):
-            continue
-        argv = tuple(str(x) for x in cast(list[object], item["argv"]))
-        parsed.append((str(item["name"]), argv))
-    return tuple(parsed)
+def _collect_relevant_slice_files(run_dir: Path, slice_id: str) -> tuple[str, ...]:
+    collected: list[str] = []
+    slices = _load_task_slices(run_dir)
+    if slice_id:
+        collected.extend(_files_for_slice(slices, slice_id))
+    else:
+        for item in slices:
+            collected.extend(str(x) for x in cast(list[object], item.get("files", [])))
+    changes_path = run_dir / "changes.json"
+    if changes_path.is_file():
+        data = read_json_object(changes_path)
+        for key in ("added", "modified", "deleted"):
+            collected.extend(str(x) for x in cast(list[object], data.get(key, [])))
+    return tuple(dict.fromkeys(collected))
 
 
 def _load_task_slices(run_dir: Path) -> list[dict[str, object]]:

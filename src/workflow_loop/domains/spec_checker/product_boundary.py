@@ -6,11 +6,15 @@ import re
 from pathlib import Path
 
 from workflow_loop.core.errors import CheckReport, DiagnosticItem, DiagnosticSeverity
+from workflow_loop.core.project_rules import SOURCE_CODE_EXTENSIONS
 
+_SOURCE_EXT_PATTERN = "|".join(SOURCE_CODE_EXTENSIONS)
 _CODE_LEAK_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
         "源码路径泄露",
-        re.compile(r"\b(?:src|lib|app|pkg)/[A-Za-z0-9_./-]+\.(?:py|ts|js|go|rs|cpp|h)\b"),
+        re.compile(
+            rf"\b(?:src|lib|app|pkg|include|cmd|internal)/[A-Za-z0-9_./-]+\.(?:{_SOURCE_EXT_PATTERN})\b"
+        ),
     ),
     ("程序符号调用泄露", re.compile(r"\b[a-z_][a-z0-9_]*\.[a-z_][a-z0-9_]*\([^)\n]*\)")),
     ("代码函数调用泄露", re.compile(r"\b(?:def|class)\s+[A-Za-z_][A-Za-z0-9_]*")),

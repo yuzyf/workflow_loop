@@ -17,6 +17,7 @@ from workflow_loop.core.models import (
     StrategyId,
 )
 from workflow_loop.core.ports import VcsPort
+from workflow_loop.core.project_rules import resolve_role_standards
 from workflow_loop.domains.ledger.acceptance import (
     check_bug_reproduce_coverage,
     collect_affected_rule_anchors,
@@ -131,6 +132,7 @@ def step_spec(
             "output_path": out_rel,
         },
         expected_output_path=out_rel,
+        extra_standards=resolve_role_standards("role.spec_challenger.audit", root),
         retry_error_log=f".workflow_loop/runs/{state.run_id}/errors/spec_challenge.log",
     )
     next_state = replace(cleaned, sub_phase="verify_spec_challenge")

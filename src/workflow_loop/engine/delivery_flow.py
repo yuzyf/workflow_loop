@@ -16,6 +16,7 @@ from workflow_loop.core.models import (
     SessionState,
 )
 from workflow_loop.core.ports import OsRuntimePort, ProcessPort, VcsPort
+from workflow_loop.core.project_rules import describe_test_dirs, resolve_role_standards
 from workflow_loop.domains.ledger.artifacts import verify_ticketed_json_artifact
 from workflow_loop.domains.ledger.closure import (
     verify_doc_sync,
@@ -55,7 +56,7 @@ def step_test_plan(
             variables={
                 "ac_path": f".workflow_loop/runs/{state.run_id}/acceptance.json",
                 "changes_path": f".workflow_loop/runs/{state.run_id}/changes.json",
-                "existing_tests_dir": "tests/",
+                "existing_tests_dir": describe_test_dirs(root),
                 "output_path": out_rel,
             },
             expected_output_path=out_rel,
@@ -93,7 +94,7 @@ def step_test_run(
     if state.active_ticket is None:
         return _dispatch_qa_write_tests(root, run_dir, state, vcs)
     diff = vcs.diff_since_baseline(root, run_dir / "checkpoints/_before_qa_write")
-    guard = verify_test_only_changes(diff.all_changed)
+    guard = verify_test_only_changes(diff.all_changed, project_root=root)
     if not guard.passed:
         return trigger_bounded_repair(
             root, run_dir, state, vcs, FailureClass.RULE_C, str(guard.to_dict()), diff.code_digest
@@ -128,10 +129,11 @@ def _dispatch_qa_write_tests(
         permission=PermissionTier.WRITE_TESTS_ONLY,
         variables={
             "test_plan_path": f".workflow_loop/runs/{state.run_id}/test_plan.json",
-            "tests_dir": "tests/",
+            "tests_dir": describe_test_dirs(root),
             "output_path": out_rel,
         },
         expected_output_path=out_rel,
+        extra_standards=resolve_role_standards("role.qa.write_tests", root),
         retry_error_log=f".workflow_loop/runs/{state.run_id}/errors/test_registration.log",
     )
     _, ticket = issue_subagent_work_order(root, state, req, vcs)
@@ -149,7 +151,7 @@ def _execute_registered_tests(
     plan = read_json_object(run_dir / "test_plan.json")
     cases = cast(list[dict[str, object]], plan.get("test_cases", []))
     code_digest = state.code_digest or vcs.compute_tree_digest(
-        root, exclude_prefixes=("tests/", "spec/")
+        root, exclude_prefixes=("spec/",), exclude_tests=True
     )
     test_digest = vcs.compute_tree_digest(root)
     failures: list[str] = []
@@ -191,7 +193,7 @@ def step_regression_and_doc_sync(
         return _step_doc_sync(root, run_dir, state, vcs)
     base_dir = run_dir / "baseline" / (state.impl_entry_baseline_id or "impl_entry_baseline")
     raw_diff = vcs.diff_since_baseline(root, base_dir)
-    prod_digest = vcs.compute_tree_digest(root, exclude_prefixes=("tests/", "spec/"))
+    prod_digest = vcs.compute_tree_digest(root, exclude_prefixes=("spec/",), exclude_tests=True)
     diff = replace(raw_diff, code_digest=prod_digest)
     plat = os_rt.platform_key() if os_rt is not None else "default"
     reg = run_final_regression(root, run_dir, diff, plat, process_port)
@@ -230,6 +232,7 @@ def _step_doc_sync(
                 "output_path": out_rel,
             },
             expected_output_path=out_rel,
+            extra_standards=resolve_role_standards("role.doc_sync.update", root),
             retry_error_log=f".workflow_loop/runs/{state.run_id}/errors/doc_sync.log",
         )
         _, ticket = issue_subagent_work_order(root, state, req, vcs)
@@ -241,7 +244,7 @@ def _step_doc_sync(
     sync_rep = merge_reports("doc_sync", (summary_rep, verify_doc_sync(root, diff.all_changed)))
     if not sync_rep.passed:
         return _write_diag_and_reset(root, state, "doc_sync.log", sync_rep, "dispatch_doc_sync")
-    prod_digest = vcs.compute_tree_digest(root, exclude_prefixes=("tests/", "spec/"))
+    prod_digest = vcs.compute_tree_digest(root, exclude_prefixes=("spec/",), exclude_tests=True)
     closure_rep = verify_full_closure(run_dir, prod_digest)
     if not closure_rep.passed:
         return _write_diag_and_reset(root, state, "doc_sync.log", closure_rep, "dispatch_doc_sync")

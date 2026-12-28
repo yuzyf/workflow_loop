@@ -29,7 +29,7 @@ spec/
 ### 3.1 产品层纯用户视角校验（`product_boundary.py`）
 
 - 仅作用于 `spec/产品总说明.md`（排除第 8 章相关文档、第 9 章修改记录及代码块）与 `spec/功能_*.md`。
-- 拦截高确定性内部实现定位（源码路径如 `src/...`、接口路由、SQL 对象、程序符号调用 `foo()`、`Class.method`），同时保留用户可见文件格式（`.drawio`、`Markdown`、`JSON`、`YAML` 等），不按模糊单字误判。
+- 统一引用 `src/workflow_loop/core/project_rules.py` 中的 `SOURCE_CODE_EXTENSIONS`（25 种跨语言源码后缀，含 `.py`/`.ts`/`.tsx`/`.js`/`.jsx`/`.mjs`/`.cjs`/`.go`/`.rs`/`.cpp`/`.cc`/`.cxx`/`.c`/`.h`/`.hpp`/`.hh`/`.hxx`/`.qml`/`.java`/`.kt`/`.kts`/`.swift`/`.cs`/`.rb`/`.php`）与跨语言根目录前缀（`src`/`lib`/`app`/`pkg`/`include`/`cmd`/`internal`），拦截高确定性内部实现定位（源码路径、接口路由、SQL 对象、程序符号调用 `foo()`、`Class.method`），同时保留用户可见文件格式（`.drawio`、`Markdown`、`JSON`、`YAML` 等），不按模糊单字误判。
 
 ### 3.2 本地链接、稳定锚点与精简修复（`link_checker.py`）
 
@@ -40,10 +40,10 @@ spec/
 - 校验双层覆盖：每份 `spec/功能_*.md` 必须被 `spec/产品总说明.md` 引用，且在 `spec/tech/总架构.md` 或对应 `spec/tech/技XX_*.md` 中具备至少一条有效技术承接映射。
 - 提供 `plan_spec_anchor_repairs`（只读预览）与 `apply_spec_anchor_repairs`（按哈希防漂移落盘），对应 `workflow maintain repair-links [--apply-hash]`。
 
-### 3.3 双层必含章节与 AST 符号核验（`section_checker.py`、`symbol_checker.py`）
+### 3.3 双层必含章节与跨语言路径 / AST 符号核验（`section_checker.py`、`symbol_checker.py`）
 
 - `src/workflow_loop/domains/spec_checker/section_checker.py::check_spec_required_sections` 核对产品与技术文档是否覆盖背景/目的、场景、边界/异常等核心章节（配合内置规范 `prompts/standards/spec_templates.md`，验证位置：`tests/unit/test_os_dispatcher_and_guards.py::test_spec_templates_and_required_sections_checker`）。
-- `src/workflow_loop/domains/spec_checker/symbol_checker.py`（`build_python_symbol_index`、`suggest_similar_symbols`、`check_tech_symbol_references`）纯标准库 AST 解析真实 `.py` 符号，拦截不存在的 `文件::符号` 并结合 `difflib` 给出相近拼写建议。
+- `src/workflow_loop/domains/spec_checker/symbol_checker.py`（`build_python_symbol_index`、`suggest_similar_symbols`、`check_tech_symbol_references`）统一基于 `SOURCE_CODE_EXTENSIONS` 识别全部跨语言 `文件::符号` 引用（支持 `src`/`lib`/`app`/`pkg`/`tests`/`test`/`autotests`/`include`/`cmd`/`internal` 前缀）：对所有语言先校验引用的源文件真实存在（报 `TECH_DOC_MISSING_CODE_REF`），对 `.py` 文件进一步使用纯标准库 AST 解析验证真实公开符号并结合 `difflib` 给出相近拼写建议。
 
 ### 3.4 `.drawio` 流程图 XML 完整性与规则一致性校验（`drawio_checker.py`）
 
@@ -58,7 +58,7 @@ spec/
 ### 3.5 两段保真终态检查（`sync_checker.py`）
 
 - **设计期（停车①）**：允许且鼓励技术设计聚焦接口契约、分层与流程，**不检查**未来源码文件是否已存在。
-- **收尾同步期（停车④前）**：`src/workflow_loop/domains/spec_checker/sync_checker.py::check_tech_sync_fidelity` 启用终态检查——① 拦截全部未落地计划性表述；② 核对声明的真实代码入口文件路径存在于当前仓库；③ 自动串联 `symbol_checker.py::check_tech_symbol_references` 验证全部 `文件::符号` 经 AST 真实存在（验证位置：`tests/qa/test_qa_theme3.py::test_t3_tc02_product_boundary_links_and_fidelity`、`tests/unit/test_e2e_cli_full_loop.py::test_spike_dispatch_rerun_ast_symbols_repair_links_doctor_and_clean`）。
+- **收尾同步期（停车④前）**：`src/workflow_loop/domains/spec_checker/sync_checker.py::check_tech_sync_fidelity` 启用终态检查——① 拦截全部未落地计划性表述；② 基于 `SOURCE_CODE_EXTENSIONS` 核对跨语言反引号代码路径（`src`/`lib`/`app`/`pkg`/`tests`/`test`/`autotests`/`include`/`cmd`/`internal` 下 25 种源码扩展名）真实存在于当前仓库；③ 自动串联 `symbol_checker.py::check_tech_symbol_references` 验证全部跨语言 `文件::符号` 的文件存在性与 Python AST 真实符号（验证位置：`tests/qa/test_qa_theme3.py::test_t3_tc02_product_boundary_links_and_fidelity`、`tests/unit/test_e2e_cli_full_loop.py::test_spike_dispatch_rerun_ast_symbols_repair_links_doctor_and_clean`、`tests/unit/test_cross_language_and_standards_fixes.py::test_ac05_cross_language_tech_fidelity_and_seven_product_leak_extensions`）。
 
 ---
 
@@ -83,3 +83,4 @@ spec/
 | 2026-12-25 | 2026-12-25-0254-from_scratch | 新增 | 定义双层 Spec 边界、链接与锚点校验、`.drawio` XML 5 项硬校验、两段保真检查及无 MCP 模板降级机制 |
 | 2026-12-26 | 2026-12-25-0254-from_scratch | 同步 | 回填 `section_checker.py`、`symbol_checker.py`（AST 符号核验与拼写建议）、`link_checker.py` 锚点修复及验证入口，清除过时计划词字面量 |
 | 2026-12-28 | 2026-12-26-083321-e92b-bugfix | 同步 | 回填迁移保留的核心章节与内置模板单测入口 `tests/unit/test_os_dispatcher_and_guards.py::test_spec_templates_and_required_sections_checker` |
+| 2026-12-28 | 2026-12-28-030233-71c9-bugfix | 同步 | 同步 `product_boundary.py`/`sync_checker.py`/`symbol_checker.py` 统一接入 `core/project_rules.py` 25 种跨语言源码扩展名与根目录前缀规则，补全非 Python 路径存在性终态校验与 `tests/unit/test_cross_language_and_standards_fixes.py` 验证入口 |
