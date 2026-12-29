@@ -52,12 +52,25 @@ def read_current_version(root: Path = ROOT) -> str:
     return version
 
 
+def _configure_utf8_stdio() -> None:
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if not callable(reconfigure):
+            continue
+        try:
+            reconfigure(encoding="utf-8", errors="replace")
+        except (OSError, ValueError):
+            continue
+
+
 def _run_git_capture(root: Path, argv: Sequence[str]) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        ["git", *argv],
+        ["git", "-c", "core.quotepath=false", *argv],
         cwd=root,
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         check=False,
     )
 
@@ -271,6 +284,7 @@ def main(
     runner: CommandRunner | None = None,
     existing_tags: Sequence[str] | None = None,
 ) -> int:
+    _configure_utf8_stdio()
     parser = argparse.ArgumentParser(description="发布 Workflow Loop 新版本（拒绝覆盖已有标签）")
     parser.add_argument("version", help="稳定版本号，例如 2.0.1")
     args = parser.parse_args(argv)

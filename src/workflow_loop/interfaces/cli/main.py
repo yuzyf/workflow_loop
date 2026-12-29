@@ -356,16 +356,28 @@ def parse_cli_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     return args
 
 
+def _configure_utf8_stdio() -> None:
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if not callable(reconfigure):
+            continue
+        try:
+            reconfigure(encoding="utf-8", errors="replace")
+        except (OSError, ValueError):
+            continue
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """CLI main entry point returning deterministic exit codes."""
+    _configure_utf8_stdio()
     args = parse_cli_args(argv)
     try:
         code, output = dispatch_command(args)
     except WorkflowError as exc:
         err_payload = {"error": exc.code, "message": exc.message, "hint": exc.hint}
-        print(format_json_response(err_payload), file=sys.stderr)
+        print(format_json_response(err_payload), file=sys.stderr, flush=True)
         return 1
-    print(output)
+    print(output, flush=True)
     return code
 
 

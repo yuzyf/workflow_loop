@@ -292,6 +292,10 @@ jobs:
           UV_TOOL_BIN_DIR: ${{ runner.temp }}\workflow-loop-pwsh-bin
           UV_TOOL_DIR: ${{ runner.temp }}\workflow-loop-pwsh-tools
         run: |
+          $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+          $OutputEncoding = $utf8NoBom
+          try { [Console]::InputEncoding = $utf8NoBom } catch {}
+          try { [Console]::OutputEncoding = $utf8NoBom } catch {}
           $env:Path = (($env:Path -split ";" | Where-Object { $_ -notlike "$env:RUNNER_TEMP\workflow-loop-*" }) -join ";")
           $env:Path = "$env:UV_TOOL_BIN_DIR;$env:Path"
           $proj = Join-Path $env:RUNNER_TEMP "smoke_pwsh"
@@ -345,6 +349,10 @@ jobs:
           UV_TOOL_BIN_DIR: ${{ runner.temp }}\workflow-loop-ps51-bin
           UV_TOOL_DIR: ${{ runner.temp }}\workflow-loop-ps51-tools
         run: |
+          $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+          $OutputEncoding = $utf8NoBom
+          try { [Console]::InputEncoding = $utf8NoBom } catch {}
+          try { [Console]::OutputEncoding = $utf8NoBom } catch {}
           $env:Path = (($env:Path -split ";" | Where-Object { $_ -notlike "$env:RUNNER_TEMP\workflow-loop-*" }) -join ";")
           $env:Path = "$env:UV_TOOL_BIN_DIR;$env:Path"
           $proj = Join-Path $env:RUNNER_TEMP "smoke_ps51"
