@@ -287,6 +287,14 @@ Confirm-Action `
     -CancelMsg "已取消全局卸载。"
 
 if (Get-Command uv -ErrorAction SilentlyContinue) {
-    & uv tool uninstall $ProductName 2>$null | Out-Null
+    $prevEap = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        & uv tool uninstall $ProductName *>$null
+    } catch {
+    } finally {
+        $ErrorActionPreference = $prevEap
+    }
 }
 Write-Host "全局卸载完成（重复执行幂等通过，未改动用户原有 PATH 或其他项目）。"
+exit 0
